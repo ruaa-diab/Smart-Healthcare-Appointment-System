@@ -107,7 +107,7 @@ public class JwtService {
 
 
     //and the second method is to check if it is valid
-    //and we put in it the first one
+    // we put in it the first one
     public  boolean isTokenValid(String token,UserDetails userDetails){
         final String username=this.extractUserName(token);
         return (username.equals(userDetails.getUsername()))&&!isTokenExpired(token );
