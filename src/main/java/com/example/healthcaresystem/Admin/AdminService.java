@@ -32,10 +32,7 @@ public class AdminService {
 
 
 
-//    public boolean addDoctor(Doctor doctor){
-//        this.doctorRepository.save(doctor);
-//
-//    }
+
 
 
 
