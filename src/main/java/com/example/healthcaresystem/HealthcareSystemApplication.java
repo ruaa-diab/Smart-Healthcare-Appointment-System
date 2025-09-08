@@ -13,18 +13,23 @@ import org.springframework.data.mongodb.repository.config.EnableMongoRepositorie
         "com.example.healthcaresystem.Admin",
         "com.example.healthcaresystem.Appointment",
         "com.example.healthcaresystem.Doctor",
-        "com.example.healthcaresystem.Patient"
+        "com.example.healthcaresystem.Patient",
+        "com.example.healthcaresystem.User",
+        "com.example.healthcaresystem.Token"
 })
 @EnableJpaRepositories(basePackages = {
         "com.example.healthcaresystem.Admin",
         "com.example.healthcaresystem.Appointment",
         "com.example.healthcaresystem.Doctor",
-        "com.example.healthcaresystem.Patient"
+        "com.example.healthcaresystem.Patient",
+        "com.example.healthcaresystem.User",
+        "com.example.healthcaresystem.Token"
 })
 @EnableMongoRepositories(basePackages = {
         "com.example.healthcaresystem.MedicalRecord",
         "com.example.healthcaresystem.Prescription"
 })
+
 
 
 public class HealthcareSystemApplication {

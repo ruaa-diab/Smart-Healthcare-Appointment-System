@@ -18,7 +18,9 @@ public class Doctor {
 
     @Column(nullable=false)
     private String lastName;
-    @Column(nullable=false)
+
+    @Enumerated(EnumType.STRING)  // store enum name as a string
+    @Column(name = "speciality")
     private Speciality speciality;
     @OneToMany(cascade = CascadeType.ALL)
     @JoinColumn(name = "doctor_id") // Foreign key in timeslot table

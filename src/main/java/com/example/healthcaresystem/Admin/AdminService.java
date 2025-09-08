@@ -10,6 +10,7 @@ import com.example.healthcaresystem.User.UserRepository;
 import lombok.Data;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -38,8 +39,8 @@ public class AdminService {
 
     }
 
-
-    public void createDoctor(String firstName, String lastName, String email, String password, Speciality speciality) {
+    @Transactional
+    public Doctor createDoctor(String firstName, String lastName, String email, String password, Speciality speciality) {
 
         if (firstName == null || firstName.trim().isEmpty()) {
             throw new IllegalArgumentException("First name is required");
@@ -56,23 +57,26 @@ public class AdminService {
         if (speciality == null) {
             throw new IllegalArgumentException("Speciality is required");
         }
+
         if(this.userRepository.findByEmailAndRole(email, Role.DOCTOR).isPresent()){
             throw new IllegalStateException("this email was used before");
         }
+
+        // Create and save doctor first
         Doctor doctor = new Doctor(firstName, lastName, speciality);
-        doctorRepository.save(doctor); // ID is auto-generated
+        Doctor savedDoctor = doctorRepository.save(doctor); // ID gets generated
 
-
+        // Now create user with the generated doctor ID
         authenticationService.register(
                 email,
                 password,
                 Role.DOCTOR,
-                doctor.getDoctorId() // Link User to Doctor
+                savedDoctor.getDoctorId() // Now this has the actual ID!
         );
+
+        // Return the saved doctor
+        return savedDoctor;
     }
-
-
-
 
 
 

@@ -22,21 +22,36 @@ public class LogoutService implements LogoutHandler {
             Authentication authentication
     ) {
         final String authHeader = request.getHeader("Authorization");
+        System.out.println("Logout attempt - Auth header: " + authHeader);
+
         final String jwt;
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            System.out.println("No valid auth header found");
             return;
         }
 
         jwt = authHeader.substring(7);
+        System.out.println("Extracted JWT: " + jwt);
+
         var storedToken = tokenRepository.findByToken(jwt)
                 .orElse(null);
 
         if (storedToken != null) {
+            System.out.println("Token found in database - Current status: expired=" +
+                    storedToken.isExpired() + ", revoked=" + storedToken.isRevoked());
+
             storedToken.setExpired(true);
             storedToken.setRevoked(true);
             tokenRepository.save(storedToken);
+
+            System.out.println("Token updated - New status: expired=" +
+                    storedToken.isExpired() + ", revoked=" + storedToken.isRevoked());
+
             SecurityContextHolder.clearContext();
+            System.out.println("Security context cleared");
+        } else {
+            System.out.println("Token not found in database!");
         }
     }
 }

@@ -5,6 +5,7 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import lombok.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
@@ -17,9 +18,8 @@ import java.util.function.Function;
 @Service
 public class JwtService {
 
-    private String secretKey;     // from properties
-    private long jwtExpiration;   // in milliseconds
-
+    private String secretKey = "w2ld5Lxv3a8j9f1gH7k0LmN2QzY5R4tVb8K7p1s0xA2="; // Base64-encoded 32-byte key
+    private long jwtExpiration = 3600000;
     private Key getSignInKey() {
         byte[] keyBytes = Decoders.BASE64.decode(secretKey);
         return Keys.hmacShaKeyFor(keyBytes);

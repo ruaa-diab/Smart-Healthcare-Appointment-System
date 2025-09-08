@@ -1,14 +1,21 @@
 package com.example.healthcaresystem.Doctor;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+
 public enum Speciality {
-    CARDIOLOGY,
-    DERMATOLOGY,
-    NEUROLOGY,
-    PEDIATRICS,
-    ORTHOPEDICS,
-    RADIOLOGY,
     ONCOLOGY,
+    GENERAL_MEDICINE,
+    ORTHOPEDICS,
+    PEDIATRICS,
+    DERMATOLOGY,
     GYNECOLOGY,
-    ENT,            // Ear, Nose, Throat
-    GENERAL_MEDICINE
+    CARDIOLOGY,
+    NEUROLOGY,
+    ENT,
+    RADIOLOGY;
+
+    @JsonCreator
+    public static Speciality fromString(String key) {
+        return key == null ? null : Speciality.valueOf(key.toUpperCase());
+    }
 }
