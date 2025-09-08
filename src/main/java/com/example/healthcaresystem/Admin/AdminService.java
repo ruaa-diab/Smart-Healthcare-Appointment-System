@@ -4,6 +4,7 @@ import com.example.healthcaresystem.Doctor.Doctor;
 import com.example.healthcaresystem.Doctor.DoctorRepository;
 import com.example.healthcaresystem.Doctor.Speciality;
 import com.example.healthcaresystem.JWT.AuthenticationService;
+import com.example.healthcaresystem.Patient.Patient;
 import com.example.healthcaresystem.Patient.PatientRepository;
 import com.example.healthcaresystem.Roles.Role;
 import com.example.healthcaresystem.User.UserRepository;
@@ -12,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -21,6 +23,8 @@ public class AdminService {
     private final PatientRepository patientRepository;
    private final AuthenticationService  authenticationService;
    private final UserRepository userRepository;
+
+
 
     @Autowired
     public AdminService(DoctorRepository doctorRepository, PatientRepository patientRepository, AuthenticationService authenticationService, UserRepository userRepository) {
@@ -76,6 +80,42 @@ public class AdminService {
 
         // Return the saved doctor
         return savedDoctor;
+    }
+
+    @Transactional
+    public Patient createPatient(String firstName, String lastName, String email, String password,
+                                 LocalDate dateOfBirth, String phoneNumber) {
+        if (firstName == null || firstName.trim().isEmpty()) {
+            throw new IllegalArgumentException("First name is required");
+        }
+        if (lastName == null || lastName.trim().isEmpty()) {
+            throw new IllegalArgumentException("Last name is required");
+        }
+        if (email == null || email.trim().isEmpty() || !email.contains("@")) {
+            throw new IllegalArgumentException("Valid email is required");
+        }
+        if (dateOfBirth == null) {
+            throw new IllegalArgumentException("Date of birth is required");
+        }
+        if (phoneNumber == null || phoneNumber.trim().isEmpty()) {
+            throw new IllegalArgumentException("Phone number is required");
+        }
+
+        if (this.userRepository.findByEmailAndRole(email, Role.PATIENT).isPresent()) {
+            throw new IllegalStateException("This email was used before");
+        }
+
+        Patient patient = new Patient(firstName, lastName, dateOfBirth, phoneNumber);
+        Patient savedPatient = patientRepository.save(patient);
+
+        authenticationService.register(
+                email,
+                password,
+                Role.PATIENT,
+                savedPatient.getPatientId()
+        );
+
+        return savedPatient;
     }
 
 

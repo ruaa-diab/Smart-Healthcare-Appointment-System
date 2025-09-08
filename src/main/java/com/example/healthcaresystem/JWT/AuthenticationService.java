@@ -11,8 +11,6 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import java.util.Optional;
-
 @Service
 @RequiredArgsConstructor
 public class AuthenticationService {
@@ -24,14 +22,37 @@ public class AuthenticationService {
     private final AuthenticationManager authenticationManager;
 
     /**
-     * Register a new user (User table only)
+     * Register a new user by admin - NO TOKEN GENERATION
+     * This method is used when admin creates doctor/patient accounts
      */
-    public String register(String email, String password, Role role, Long roleEntityId) {
-        if(role.toString().compareToIgnoreCase("doctor")!=0&&
-                role.toString().compareToIgnoreCase("admin")!=0&&
-                role.toString().compareToIgnoreCase("patient")!=0){
-            throw new  IllegalArgumentException("this role doesn't exist");
+    public void register(String email, String password, Role role, Long roleEntityId) {
+        if (role.toString().compareToIgnoreCase("doctor") != 0 &&
+                role.toString().compareToIgnoreCase("admin") != 0 &&
+                role.toString().compareToIgnoreCase("patient") != 0) {
+            throw new IllegalArgumentException("this role doesn't exist");
         }
+
+        User user = User.builder()
+                .email(email)
+                .password(passwordEncoder.encode(password))
+                .role(role)
+                .roleId(roleEntityId)
+                .build();
+
+        userRepository.save(user);
+        // NO token generation here - this prevents interference with admin's session
+    }
+
+    /**
+     * Register a user with token generation (for self-registration if needed)
+     */
+    public String registerWithToken(String email, String password, Role role, Long roleEntityId) {
+        if (role.toString().compareToIgnoreCase("doctor") != 0 &&
+                role.toString().compareToIgnoreCase("admin") != 0 &&
+                role.toString().compareToIgnoreCase("patient") != 0) {
+            throw new IllegalArgumentException("this role doesn't exist");
+        }
+
         User user = User.builder()
                 .email(email)
                 .password(passwordEncoder.encode(password))
@@ -47,7 +68,7 @@ public class AuthenticationService {
         // Save token
         saveUserToken(savedUser, token);
 
-        return token; // just return the access token
+        return token;
     }
 
     /**
