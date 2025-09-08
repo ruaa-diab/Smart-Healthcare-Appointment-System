@@ -26,6 +26,7 @@ public class Token {
     //so i cancheck if the user is donr with this token or logged out or basically done using it
     private boolean expired;
 
+
     @ManyToOne(fetch = FetchType.LAZY)
     //so here i am basically saying u dont have to bring the username of the ser everytime just when we need it.
    @JoinColumn(name = "user_id")

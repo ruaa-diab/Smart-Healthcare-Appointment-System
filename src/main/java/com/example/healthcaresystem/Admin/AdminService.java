@@ -2,7 +2,11 @@ package com.example.healthcaresystem.Admin;
 
 import com.example.healthcaresystem.Doctor.Doctor;
 import com.example.healthcaresystem.Doctor.DoctorRepository;
+import com.example.healthcaresystem.Doctor.Speciality;
+import com.example.healthcaresystem.JWT.AuthenticationService;
 import com.example.healthcaresystem.Patient.PatientRepository;
+import com.example.healthcaresystem.Roles.Role;
+import com.example.healthcaresystem.User.UserRepository;
 import lombok.Data;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -14,11 +18,15 @@ import java.util.List;
 public class AdminService {
     private final DoctorRepository doctorRepository;
     private final PatientRepository patientRepository;
+   private final AuthenticationService  authenticationService;
+   private final UserRepository userRepository;
 
     @Autowired
-    public AdminService(DoctorRepository doctorRepository, PatientRepository patientRepository) {
+    public AdminService(DoctorRepository doctorRepository, PatientRepository patientRepository, AuthenticationService authenticationService, UserRepository userRepository) {
         this.doctorRepository = doctorRepository;
         this.patientRepository = patientRepository;
+        this.authenticationService = authenticationService;
+        this.userRepository = userRepository;
     }
 
     public List<Doctor> getDoctors(){
@@ -30,6 +38,38 @@ public class AdminService {
 
     }
 
+
+    public void createDoctor(String firstName, String lastName, String email, String password, Speciality speciality) {
+
+        if (firstName == null || firstName.trim().isEmpty()) {
+            throw new IllegalArgumentException("First name is required");
+        }
+
+        if (lastName == null || lastName.trim().isEmpty()) {
+            throw new IllegalArgumentException("Last name is required");
+        }
+
+        if (email == null || email.trim().isEmpty() || !email.contains("@")) {
+            throw new IllegalArgumentException("Valid email is required");
+        }
+
+        if (speciality == null) {
+            throw new IllegalArgumentException("Speciality is required");
+        }
+        if(this.userRepository.findByEmailAndRole(email, Role.DOCTOR).isPresent()){
+            throw new IllegalStateException("this email was used before");
+        }
+        Doctor doctor = new Doctor(firstName, lastName, speciality);
+        doctorRepository.save(doctor); // ID is auto-generated
+
+
+        authenticationService.register(
+                email,
+                password,
+                Role.DOCTOR,
+                doctor.getDoctorId() // Link User to Doctor
+        );
+    }
 
 
 
