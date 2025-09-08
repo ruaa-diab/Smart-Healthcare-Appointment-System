@@ -16,33 +16,32 @@ public class LogoutService implements LogoutHandler {
     private final TokenRepository tokenRepository;
 
     @Override
-    public void logout(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            Authentication authentication
-    ) {
+    public void logout(HttpServletRequest request,
+                       HttpServletResponse response,
+                       Authentication authentication) {
+
         final String authHeader = request.getHeader("Authorization");
         System.out.println("Logout attempt - Auth header: " + authHeader);
-
-        final String jwt;
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             System.out.println("No valid auth header found");
             return;
         }
 
-        jwt = authHeader.substring(7);
+        final String jwt = authHeader.substring(7).trim(); // remove "Bearer " and extra spaces
         System.out.println("Extracted JWT: " + jwt);
 
-        var storedToken = tokenRepository.findByToken(jwt)
-                .orElse(null);
+        // Find the token in DB regardless of expired/revoked
+        var storedToken = tokenRepository.findByToken(jwt).orElse(null);
 
         if (storedToken != null) {
             System.out.println("Token found in database - Current status: expired=" +
                     storedToken.isExpired() + ", revoked=" + storedToken.isRevoked());
 
+            // Mark token as expired and revoked
             storedToken.setExpired(true);
             storedToken.setRevoked(true);
+
             tokenRepository.save(storedToken);
 
             System.out.println("Token updated - New status: expired=" +
