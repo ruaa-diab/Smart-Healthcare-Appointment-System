@@ -84,7 +84,7 @@ public class AdminController {
         } catch (IllegalStateException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("An error occurred while updating the doctor");
+            return ResponseEntity.badRequest().body("An error occurred while updating the doctor");
         }
     }
 
@@ -94,9 +94,9 @@ public class AdminController {
             this.adminService.deleteDoctor(doctorId);
             return ResponseEntity.ok(Map.of("message", "Doctor deleted successfully"));
         } catch (IllegalStateException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+            return ResponseEntity.badRequest().body(e.getMessage());
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("An error occurred while deleting the doctor");
+            return ResponseEntity.badRequest().body("An error occurred while deleting the doctor");
         }
     }
 

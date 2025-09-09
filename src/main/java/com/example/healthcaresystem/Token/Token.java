@@ -19,7 +19,7 @@ public class Token {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    @Column(unique = true,length = 500)
+    @Column(unique = true,length =2000)
     private String token;
     //the token has to be unique because it has payload/signature/header
     private boolean revoked;

@@ -1,11 +1,13 @@
 package com.example.healthcaresystem.Doctor;
 
+import ch.qos.logback.classic.spi.IThrowableProxy;
 import com.example.healthcaresystem.MedicalRecord.MedicalRecord;
 import com.example.healthcaresystem.MedicalRecord.MedicalRecordRepository;
 import com.example.healthcaresystem.Patient.Patient;
 import com.example.healthcaresystem.Patient.PatientRepository;
 import com.example.healthcaresystem.Prescription.Prescription;
 import com.example.healthcaresystem.Prescription.PrescriptionRepository;
+import com.mongodb.internal.connection.tlschannel.NeedsWriteException;
 import lombok.Data;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -58,8 +60,9 @@ public class DoctorService {
 
         // Find existing medical record or create new one
         return medicalRecordRepository.findByPatientId(patientId)
-                .orElse(new MedicalRecord(patientId));
+                .orElseThrow(() -> new IllegalStateException("this patient's medical record is empty"));
     }
+
 
 
 
@@ -70,22 +73,15 @@ public class DoctorService {
         }
 
         // Verify doctor and patient exist
-        Doctor doctor = getDoctorById(doctorId);
+        getDoctorById(doctorId);
         getPatientById(patientId);
 
         // Get or create medical record
-        Optional<MedicalRecord> existingRecord = medicalRecordRepository.findByPatientId(patientId);
-        MedicalRecord record;
+        MedicalRecord record = medicalRecordRepository.findByPatientId(patientId)
+                .orElse(new MedicalRecord(patientId));
 
-        if (existingRecord.isPresent()) {
-            record = existingRecord.get();
-        } else {
-            record = new MedicalRecord(patientId);
-        }
-        // Add note with doctor info and timestamp
-        String noteKey = doctorId + "_" + doctor.getFirstName() + " " + doctor.getLastName() + "_" + LocalDateTime.now();
-        record.getNotes().put(noteKey, noteContent);
-        record.setUpdatedAt(LocalDateTime.now());
+        // Use safe method from MedicalRecord
+        record.addNote(doctorId, noteContent);
 
         return medicalRecordRepository.save(record);
     }
@@ -102,22 +98,15 @@ public class DoctorService {
         getPatientById(patientId);
 
         // Get or create medical record
-        Optional<MedicalRecord> existingRecord = medicalRecordRepository.findByPatientId(patientId);
-        MedicalRecord record;
+        MedicalRecord record = medicalRecordRepository.findByPatientId(patientId)
+                .orElse(new MedicalRecord(patientId));
 
-        if (existingRecord.isPresent()) {
-            record = existingRecord.get();
-        } else {
-            record = new MedicalRecord(patientId);
-        }
-
-        // Add lab result with timestamp
-        String resultKey = testType + "_" + LocalDateTime.now().toLocalDate();
-        record.getLabResults().put(resultKey, result);
-        record.setUpdatedAt(LocalDateTime.now());
+        // Use safe method from MedicalRecord
+        record.addLabResult(testType, result);
 
         return medicalRecordRepository.save(record);
     }
+
     public Prescription createPrescription(Long patientId, Long doctorId, List<String> medications) {
         if (medications == null || medications.isEmpty()) {
             throw new IllegalArgumentException("Medications list cannot be empty");
@@ -132,21 +121,16 @@ public class DoctorService {
         Prescription savedPrescription = prescriptionRepository.save(prescription);
 
         // Add prescription to medical record
-        Optional<MedicalRecord> existingRecord = medicalRecordRepository.findByPatientId(patientId);
-        MedicalRecord record;
+        MedicalRecord record = medicalRecordRepository.findByPatientId(patientId)
+                .orElse(new MedicalRecord(patientId));
 
-        if (existingRecord.isPresent()) {
-            record = existingRecord.get();
-        } else {
-            record = new MedicalRecord(patientId);
-        }
+        // Use safe method from MedicalRecord
+        record.addPrescription(savedPrescription);
 
-        record.getPrescriptions().add(savedPrescription);
-        record.setUpdatedAt(LocalDateTime.now());
         medicalRecordRepository.save(record);
-
         return savedPrescription;
     }
+
 
     // Get all prescriptions by doctor
     public List<Prescription> getPrescriptionsByDoctor(Long doctorId) {

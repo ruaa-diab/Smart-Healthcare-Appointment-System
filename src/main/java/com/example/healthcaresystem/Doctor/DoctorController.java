@@ -30,7 +30,7 @@ public class DoctorController {
             Doctor doctor = doctorService.getDoctorById(doctorId);
             return ResponseEntity.ok(doctor);
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+            return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
 
@@ -41,7 +41,7 @@ public class DoctorController {
             List<Patient> patients = doctorService.getAllPatients();
             return ResponseEntity.ok(patients);
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+            return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
 
@@ -52,7 +52,7 @@ public class DoctorController {
             Patient patient = doctorService.getPatientById(patientId);
             return ResponseEntity.ok(patient);
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+            return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
 
@@ -63,7 +63,7 @@ public class DoctorController {
             MedicalRecord record = doctorService.getPatientMedicalRecord(patientId);
             return ResponseEntity.ok(record);
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+            return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
 
@@ -73,12 +73,13 @@ public class DoctorController {
             @PathVariable Long patientId,
             @RequestBody MedicalNoteRequest request) {
         try {
+            // Service handles safe key generation
             MedicalRecord record = doctorService.addMedicalNote(
                     patientId,
                     request.getDoctorId(),
                     request.getNoteContent()
             );
-            return ResponseEntity.ok(record);
+            return ResponseEntity.ok(record); // Return updated medical record
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         } catch (Exception e) {
@@ -97,7 +98,7 @@ public class DoctorController {
                     request.getTestType(),
                     request.getResult()
             );
-            return ResponseEntity.ok(record);
+            return ResponseEntity.ok(record); // Return updated medical record
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         } catch (Exception e) {

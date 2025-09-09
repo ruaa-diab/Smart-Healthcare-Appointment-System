@@ -56,6 +56,7 @@ public class SecurityConfiguration {
 
                         // Doctor endpoints
                         .requestMatchers("/api/v1/doctor/**").hasAnyRole(ADMIN.name(), DOCTOR.name())
+                       // .requestMatchers("/api/v1/patient/**").hasAnyRole(ADMIN.name(), DOCTOR.name())
 
                         // Patient endpoints
                         .requestMatchers(GET, "/api/v1/patient/my-records").hasRole(PATIENT.name())

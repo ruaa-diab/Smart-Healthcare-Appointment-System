@@ -11,5 +11,5 @@ public interface PrescriptionRepository extends MongoRepository<Prescription,Str
     List<Prescription> findByPatientId(Long patientId);
     List<Prescription> findByStatus(String status);
     List<Prescription> findByPatientIdAndDoctorId(Long patientId, Long doctorId);
-
+    List<Prescription> findByPatientIdAndStatus(Long patientId, String status);
 }
