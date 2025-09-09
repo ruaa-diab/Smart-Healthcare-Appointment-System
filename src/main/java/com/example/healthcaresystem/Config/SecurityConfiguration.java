@@ -44,7 +44,6 @@ public class SecurityConfiguration {
     private final JwtAuthenticationFilter jwtAuthFilter;
     private final AuthenticationProvider authenticationProvider;
     private final LogoutHandler logoutHandler;
-
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -52,17 +51,11 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(req -> req
                         .requestMatchers(WHITE_LIST_URL).permitAll()
 
-                        // Admin endpoints - full access for admins
+                        // Admin endpoints - ONE SIMPLE RULE COVERS ALL
                         .requestMatchers("/api/v1/admin/**").hasRole(ADMIN.name())
 
                         // Doctor endpoints
                         .requestMatchers("/api/v1/doctor/**").hasAnyRole(ADMIN.name(), DOCTOR.name())
-                        .requestMatchers(GET, "/api/v1/doctor/**")
-                        .hasAnyAuthority(PATIENT_READ.name(), APPOINTMENT_READ.name())
-                        .requestMatchers(POST, "/api/v1/doctor/**")
-                        .hasAnyAuthority(PRESCRIPTION_CREATE.name(), MEDICAL_RECORD_CREATE.name())
-                        .requestMatchers(PUT, "/api/v1/doctor/**")
-                        .hasAnyAuthority(APPOINTMENT_UPDATE.name(), MEDICAL_RECORD_UPDATE.name())
 
                         // Patient endpoints
                         .requestMatchers(GET, "/api/v1/patient/my-records").hasRole(PATIENT.name())
@@ -85,10 +78,11 @@ public class SecurityConfiguration {
                 )
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint((request, response, authException) -> {
-                            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                            response.setContentType("application/json");
-                            response.getWriter().write("{\"message\": \"You are not logged in!\"}");
-                        })
+                                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                                    response.setContentType("application/json");
+                                    response.getWriter().write("{\"message\": \"You are not logged in!\"}");
+                                }
+                        )
                 );
 
         return http.build();

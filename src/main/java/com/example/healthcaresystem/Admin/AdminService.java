@@ -34,13 +34,18 @@ public class AdminService {
         this.userRepository = userRepository;
     }
 
-    public List<Doctor> getDoctors(){
-        List<Doctor> doctors=this.doctorRepository.findAll();
-        if(doctors.isEmpty()){
-            throw new IllegalStateException("there are no doctors yet");
+
+    public List<Doctor> getDoctors() {
+        List<Doctor> doctors = this.doctorRepository.findAll();
+        if (doctors.isEmpty()) {
+            throw new IllegalStateException("There are no doctors yet");
         }
         return doctors;
+    }
 
+    public Doctor getDoctorById(Long doctorId) {
+        return this.doctorRepository.findById(doctorId)
+                .orElseThrow(() -> new IllegalStateException("Doctor with ID " + doctorId + " not found"));
     }
 
     @Transactional
@@ -81,25 +86,53 @@ public class AdminService {
         // Return the saved doctor
         return savedDoctor;
     }
+    @Transactional
+    public Doctor updateDoctor(Long doctorId, String firstName, String lastName, Speciality speciality) {
+        Doctor doctor = getDoctorById(doctorId);
+
+        if (firstName != null && !firstName.trim().isEmpty()) {
+            doctor.setFirstName(firstName);
+        }
+        if (lastName != null && !lastName.trim().isEmpty()) {
+            doctor.setLastName(lastName);
+        }
+        if (speciality != null) {
+            doctor.setSpeciality(speciality);
+        }
+
+        return doctorRepository.save(doctor);
+    }
+
+    @Transactional
+    public void deleteDoctor(Long doctorId) {
+        Doctor doctor = getDoctorById(doctorId);
+
+        // Delete associated user account if exists
+        this.userRepository.findByRoleIdAndRole(doctorId, Role.DOCTOR)
+                .ifPresent(user -> this.userRepository.delete(user));
+
+        this.doctorRepository.delete(doctor);
+    }
+
+    // PATIENT OPERATIONS
+
+    public List<Patient> getPatients() {
+        List<Patient> patients = this.patientRepository.findAll();
+        if (patients.isEmpty()) {
+            throw new IllegalStateException("There are no patients yet");
+        }
+        return patients;
+    }
+
+    public Patient getPatientById(Long patientId) {
+        return this.patientRepository.findById(patientId)
+                .orElseThrow(() -> new IllegalStateException("Patient with ID " + patientId + " not found"));
+    }
 
     @Transactional
     public Patient createPatient(String firstName, String lastName, String email, String password,
                                  LocalDate dateOfBirth, String phoneNumber) {
-        if (firstName == null || firstName.trim().isEmpty()) {
-            throw new IllegalArgumentException("First name is required");
-        }
-        if (lastName == null || lastName.trim().isEmpty()) {
-            throw new IllegalArgumentException("Last name is required");
-        }
-        if (email == null || email.trim().isEmpty() || !email.contains("@")) {
-            throw new IllegalArgumentException("Valid email is required");
-        }
-        if (dateOfBirth == null) {
-            throw new IllegalArgumentException("Date of birth is required");
-        }
-        if (phoneNumber == null || phoneNumber.trim().isEmpty()) {
-            throw new IllegalArgumentException("Phone number is required");
-        }
+        validatePatientInput(firstName, lastName, email, dateOfBirth, phoneNumber);
 
         if (this.userRepository.findByEmailAndRole(email, Role.PATIENT).isPresent()) {
             throw new IllegalStateException("This email was used before");
@@ -118,6 +151,71 @@ public class AdminService {
         return savedPatient;
     }
 
+    @Transactional
+    public Patient updatePatient(Long patientId, String firstName, String lastName,
+                                 LocalDate dateOfBirth, String phoneNumber) {
+        Patient patient = getPatientById(patientId);
+
+        if (firstName != null && !firstName.trim().isEmpty()) {
+            patient.setFirstName(firstName);
+        }
+        if (lastName != null && !lastName.trim().isEmpty()) {
+            patient.setLastName(lastName);
+        }
+        if (dateOfBirth != null) {
+            patient.setDateOfBirth(dateOfBirth);
+        }
+        if (phoneNumber != null && !phoneNumber.trim().isEmpty()) {
+            patient.setPhoneNumber(phoneNumber);
+        }
+
+        return patientRepository.save(patient);
+    }
+
+    @Transactional
+    public void deletePatient(Long patientId) {
+        Patient patient = getPatientById(patientId);
+
+        // Delete associated user account if exists
+        this.userRepository.findByRoleIdAndRole(patientId, Role.PATIENT)
+                .ifPresent(user -> this.userRepository.delete(user));
+
+        this.patientRepository.delete(patient);
+    }
+
+    private void validateDoctorInput(String firstName, String lastName, String email, Speciality speciality) {
+        if (firstName == null || firstName.trim().isEmpty()) {
+            throw new IllegalArgumentException("First name is required");
+        }
+        if (lastName == null || lastName.trim().isEmpty()) {
+            throw new IllegalArgumentException("Last name is required");
+        }
+        if (email == null || email.trim().isEmpty() || !email.contains("@")) {
+            throw new IllegalArgumentException("Valid email is required");
+        }
+        if (speciality == null) {
+            throw new IllegalArgumentException("Speciality is required");
+        }
+    }
+
+    private void validatePatientInput(String firstName, String lastName, String email,
+                                      LocalDate dateOfBirth, String phoneNumber) {
+        if (firstName == null || firstName.trim().isEmpty()) {
+            throw new IllegalArgumentException("First name is required");
+        }
+        if (lastName == null || lastName.trim().isEmpty()) {
+            throw new IllegalArgumentException("Last name is required");
+        }
+        if (email == null || email.trim().isEmpty() || !email.contains("@")) {
+            throw new IllegalArgumentException("Valid email is required");
+        }
+        if (dateOfBirth == null) {
+            throw new IllegalArgumentException("Date of birth is required");
+        }
+        if (phoneNumber == null || phoneNumber.trim().isEmpty()) {
+            throw new IllegalArgumentException("Phone number is required");
+        }
+    }
 
 
 }

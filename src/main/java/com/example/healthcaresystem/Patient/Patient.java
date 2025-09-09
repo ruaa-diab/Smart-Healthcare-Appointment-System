@@ -30,4 +30,12 @@ public class Patient {
         this.dateOfBirth = dateOfBirth;
         this.phoneNumber = phoneNumber;
     }
+
+    public Patient(Long patientId, String firstName, String lastName, LocalDate dateOfBirth, String phoneNumber) {
+        this.patientId = patientId;
+        this.firstName = firstName;
+        this.lastName = lastName;
+        this.dateOfBirth = dateOfBirth;
+        this.phoneNumber = phoneNumber;
+    }
 }
