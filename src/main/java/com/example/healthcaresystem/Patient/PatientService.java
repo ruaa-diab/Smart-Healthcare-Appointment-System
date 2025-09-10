@@ -2,10 +2,7 @@ package com.example.healthcaresystem.Patient;
 
 import com.example.healthcaresystem.Appointment.Appointment;
 import com.example.healthcaresystem.Appointment.AppointmentRepository;
-import com.example.healthcaresystem.Doctor.Doctor;
-import com.example.healthcaresystem.Doctor.DoctorRepository;
-import com.example.healthcaresystem.Doctor.Speciality;
-import com.example.healthcaresystem.Doctor.WeekDays;
+import com.example.healthcaresystem.Doctor.*;
 import com.example.healthcaresystem.MedicalRecord.MedicalRecord;
 import com.example.healthcaresystem.MedicalRecord.MedicalRecordRepository;
 import com.example.healthcaresystem.Prescription.Prescription;
@@ -37,8 +34,17 @@ public class PatientService {
         this.prescriptionRepository = prescriptionRepository;
     }
 
-    // Get patient by ID
-    public Patient getPatientById(Long patientId) {
+    // Get patient by ID - Patient can only access their own profile
+    public Patient getPatientById(Long patientId, Long authenticatedPatientId) {
+        if (!patientId.equals(authenticatedPatientId)) {
+            throw new IllegalStateException("Access denied: You can only access your own profile");
+        }
+        return patientRepository.findById(patientId)
+                .orElseThrow(() -> new IllegalStateException("Patient not found with ID: " + patientId));
+    }
+
+    // Internal method for service use only
+    private Patient getPatientByIdInternal(Long patientId) {
         return patientRepository.findById(patientId)
                 .orElseThrow(() -> new IllegalStateException("Patient not found with ID: " + patientId));
     }
@@ -67,56 +73,17 @@ public class PatientService {
                 .orElseThrow(() -> new IllegalStateException("Doctor not found with ID: " + doctorId));
     }
 
-    // Check if time slot is available
-    public boolean isSlotAvailable(Long doctorId, LocalDate date, LocalTime time) {
-        Doctor doctor = getDoctorById(doctorId);
 
-        // Check if appointment already exists
-        boolean appointmentExists = appointmentRepository.existsByDoctorAndAppointmentDateAndAppointmentTime(
-                doctor, date, time);
 
-        if (appointmentExists) {
-            return false;
+    // Get patient's appointments - Patient can only view their own appointments
+    public List<Appointment> getPatientAppointments(Long patientId, Long authenticatedPatientId) {
+        // Ensure patient can only access their own appointments
+        if (!patientId.equals(authenticatedPatientId)) {
+            throw new IllegalStateException("Access denied: You can only view your own appointments");
         }
 
-        // Check if doctor has this time slot available
-        WeekDays dayOfWeek = WeekDays.valueOf(date.getDayOfWeek().name());
-        return doctor.getAvailableSlot(dayOfWeek, time);
-    }
-
-    // Book appointment with double-booking prevention
-    @Transactional
-    public Appointment bookAppointment(Long patientId, Long doctorId, LocalDate date, LocalTime time) {
-        // Validate inputs
-        if (date == null) {
-            throw new IllegalArgumentException("Appointment date cannot be null");
-        }
-        if (time == null) {
-            throw new IllegalArgumentException("Appointment time cannot be null");
-        }
-        if (date.isBefore(LocalDate.now())) {
-            throw new IllegalArgumentException("Cannot book appointment in the past");
-        }
-
-        // Get patient and doctor
-        Patient patient = getPatientById(patientId);
-        Doctor doctor = getDoctorById(doctorId);
-
-        // Check availability (prevents double booking)
-        if (!isSlotAvailable(doctorId, date, time)) {
-            throw new IllegalStateException("Time slot already taken or not available for Dr. " +
-                    doctor.getFirstName() + " " + doctor.getLastName() + " at " + time + " on " + date);
-        }
-
-        // Create and save appointment
-        Appointment appointment = new Appointment(doctor, patient, false, date, time);
-        return appointmentRepository.save(appointment);
-    }
-
-    // Get patient's appointments
-    public List<Appointment> getPatientAppointments(Long patientId) {
         // Verify patient exists
-        getPatientById(patientId);
+        getPatientByIdInternal(patientId);
 
         List<Appointment> appointments = appointmentRepository.findByPatientPatientId(patientId);
         if (appointments.isEmpty()) {
@@ -125,41 +92,28 @@ public class PatientService {
         return appointments;
     }
 
-    // Get patient's upcoming appointments
-    public List<Appointment> getPatientUpcomingAppointments(Long patientId) {
-        getPatientById(patientId);
+//    // Get patient's upcoming appointments - Patient can only view their own
+//    public List<Appointment> getPatientUpcomingAppointments(Long patientId, Long authenticatedPatientId) {
+//        // Ensure patient can only access their own appointments
+//        if (!patientId.equals(authenticatedPatientId)) {
+//            throw new IllegalStateException("Access denied: You can only view your own appointments");
+//        }
+//
+//        getPatientByIdInternal(patientId);
+//
+//        return appointmentRepository.findByPatientPatientIdAndAppointmentDateGreaterThanEqual(
+//                patientId, LocalDate.now());
+//    }
 
-        return appointmentRepository.findByPatientPatientIdAndAppointmentDateGreaterThanEqual(
-                patientId, LocalDate.now());
-    }
-
-    // Cancel appointment
-    @Transactional
-    public void cancelAppointment(Long appointmentId, Long patientId) {
-        Appointment appointment = appointmentRepository.findById(appointmentId)
-                .orElseThrow(() -> new IllegalStateException("Appointment not found with ID: " + appointmentId));
-
-        // Verify this appointment belongs to the patient
-        if (!appointment.getPatient().getPatientId().equals(patientId)) {
-            throw new IllegalStateException("This appointment does not belong to patient ID: " + patientId);
+    // View patient's medical records - Patient can only view their own records
+    public MedicalRecord getPatientMedicalRecord(Long patientId, Long authenticatedPatientId) {
+        // Ensure patient can only access their own medical records
+        if (!patientId.equals(authenticatedPatientId)) {
+            throw new IllegalStateException("Access denied: You can only view your own medical records");
         }
 
-        // Check if appointment can be cancelled (not completed and not in the past)
-        if (appointment.isCompleted()) {
-            throw new IllegalStateException("Cannot cancel completed appointment");
-        }
-
-        if (appointment.getAppointmentDate().isBefore(LocalDate.now())) {
-            throw new IllegalStateException("Cannot cancel past appointments");
-        }
-
-        appointmentRepository.delete(appointment);
-    }
-
-    // View patient's medical records
-    public MedicalRecord getPatientMedicalRecord(Long patientId) {
         // Verify patient exists
-        getPatientById(patientId);
+        getPatientByIdInternal(patientId);
 
         Optional<MedicalRecord> record = medicalRecordRepository.findByPatientId(patientId);
         if (record.isEmpty()) {
@@ -168,10 +122,15 @@ public class PatientService {
         return record.get();
     }
 
-    // Get patient's prescriptions
-    public List<Prescription> getPatientPrescriptions(Long patientId) {
+    // Get patient's prescriptions - Patient can only view their own prescriptions
+    public List<Prescription> getPatientPrescriptions(Long patientId, Long authenticatedPatientId) {
+        // Ensure patient can only access their own prescriptions
+        if (!patientId.equals(authenticatedPatientId)) {
+            throw new IllegalStateException("Access denied: You can only view your own prescriptions");
+        }
+
         // Verify patient exists
-        getPatientById(patientId);
+        getPatientByIdInternal(patientId);
 
         List<Prescription> prescriptions = prescriptionRepository.findByPatientId(patientId);
         if (prescriptions.isEmpty()) {
@@ -180,55 +139,31 @@ public class PatientService {
         return prescriptions;
     }
 
-    // Get patient's active prescriptions
-    public List<Prescription> getPatientActivePrescriptions(Long patientId) {
-        getPatientById(patientId);
+    // Get patient's active prescriptions - Patient can only view their own active prescriptions
+    public List<Prescription> getPatientActivePrescriptions(Long patientId, Long authenticatedPatientId) {
+        // Ensure patient can only access their own prescriptions
+        if (!patientId.equals(authenticatedPatientId)) {
+            throw new IllegalStateException("Access denied: You can only view your own prescriptions");
+        }
+
+        getPatientByIdInternal(patientId);
 
         return prescriptionRepository.findByPatientIdAndStatus(patientId, "ACTIVE");
     }
 
-    // Get available time slots for a doctor on a specific date
-    public List<LocalTime> getAvailableSlots(Long doctorId, LocalDate date) {
-        Doctor doctor = getDoctorById(doctorId);
-        WeekDays dayOfWeek = WeekDays.valueOf(date.getDayOfWeek().name());
 
-        // Get doctor's available time slots for the day
-        List<LocalTime> allSlots = doctor.getTimeSlots().stream()
-                .filter(slot -> slot.getDayOfWeek() == dayOfWeek)
-                .map(slot -> slot.getAvailableTime())
-                .collect(Collectors.toList());
 
-        // Filter out booked slots
-        List<LocalTime> bookedSlots = appointmentRepository
-                .findByDoctorAndAppointmentDate(doctor, date)
-                .stream()
-                .map(Appointment::getAppointmentTime)
-                .collect(Collectors.toList());
 
-        // Return available slots
-        return allSlots.stream()
-                .filter(slot -> !bookedSlots.contains(slot))
-                .collect(Collectors.toList());
-    }
-
-    // Get appointment by ID (with patient verification)
-    public Appointment getAppointmentById(Long appointmentId, Long patientId) {
-        Appointment appointment = appointmentRepository.findById(appointmentId)
-                .orElseThrow(() -> new IllegalStateException("Appointment not found with ID: " + appointmentId));
-
-        // Verify this appointment belongs to the patient
-        if (!appointment.getPatient().getPatientId().equals(patientId)) {
-            throw new IllegalStateException("This appointment does not belong to patient ID: " + patientId);
-        }
-
-        return appointment;
-    }
-
-    // Update patient profile
+    // Update patient profile - Patient can only update their own profile
     @Transactional
     public Patient updatePatientProfile(Long patientId, String firstName, String lastName,
-                                        LocalDate dateOfBirth, String phoneNumber) {
-        Patient patient = getPatientById(patientId);
+                                        LocalDate dateOfBirth, String phoneNumber, Long authenticatedPatientId) {
+        // Ensure patient can only update their own profile
+        if (!patientId.equals(authenticatedPatientId)) {
+            throw new IllegalStateException("Access denied: You can only update your own profile");
+        }
+
+        Patient patient = getPatientByIdInternal(patientId);
 
         if (firstName != null && !firstName.trim().isEmpty()) {
             patient.setFirstName(firstName);
@@ -245,4 +180,108 @@ public class PatientService {
 
         return patientRepository.save(patient);
     }
+    public List<LocalTime> getAvailableSlots(Long doctorId, LocalDate date) {
+        Doctor doctor = doctorRepository.findById(doctorId)
+                .orElseThrow(() -> new IllegalStateException("Doctor not found"));
+
+        WeekDays dayOfWeek = WeekDays.valueOf(date.getDayOfWeek().name());
+
+        // All slots for that weekday
+        List<LocalTime> allSlots = doctor.getTimeSlots().stream()
+                .filter(slot -> slot.getDayOfWeek() == dayOfWeek)
+                .map(DoctorTimeSlot::getAvailableTime)
+                .toList();
+
+        // Already booked
+        List<LocalTime> bookedSlots = appointmentRepository
+                .findByDoctorAndAppointmentDate(doctor, date)
+                .stream()
+                .map(Appointment::getAppointmentTime)
+                .toList();
+
+        // Remaining
+        return allSlots.stream()
+                .filter(slot -> !bookedSlots.contains(slot))
+                .toList();
+    }
+
+    // Check slot availability
+    public boolean isSlotAvailable(Long doctorId, LocalDate date, LocalTime time) {
+        return getAvailableSlots(doctorId, date).contains(time);
+    }
+
+    // Book appointment - No need for separate patientId parameter
+    @Transactional
+    public Appointment bookAppointment(Long doctorId, Long authenticatedPatientId,
+                                       LocalDate date, LocalTime time) {
+        Doctor doctor = doctorRepository.findById(doctorId)
+                .orElseThrow(() -> new IllegalStateException("Doctor not found"));
+
+        Patient patient = patientRepository.findById(authenticatedPatientId)
+                .orElseThrow(() -> new IllegalStateException("Patient not found"));
+
+        // Check if patient can book on this date (not in the past)
+        if (date.isBefore(LocalDate.now())) {
+            throw new IllegalStateException("Cannot book appointments in the past");
+        }
+
+        // Prevent double booking
+        if (!isSlotAvailable(doctorId, date, time)) {
+            throw new IllegalStateException(
+                    "Time slot already taken for Dr. " + doctor.getLastName() + " at " + time);
+        }
+
+        // Check if patient already has appointment at this time
+        boolean patientHasConflict = appointmentRepository
+                .findByPatientPatientIdAndAppointmentDateAndAppointmentTime(
+                        authenticatedPatientId, date, time).isPresent();
+
+        if (patientHasConflict) {
+            throw new IllegalStateException("You already have an appointment at this time");
+        }
+
+        Appointment appointment = new Appointment(doctor, patient, false, date, time);
+        return appointmentRepository.save(appointment);
+    }
+
+    //  Cancel appointment - Only authenticated patient's own appointments
+    @Transactional
+    public void cancelAppointment(Long appointmentId, Long authenticatedPatientId) {
+        Appointment appointment = appointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new IllegalStateException("Appointment not found"));
+
+        // Verify this appointment belongs to the authenticated patient
+        if (!appointment.getPatient().getPatientId().equals(authenticatedPatientId)) {
+            throw new IllegalStateException("You can only cancel your own appointments");
+        }
+
+        // Optional: Prevent canceling appointments too close to the appointment time
+        if (appointment.getAppointmentDate().equals(LocalDate.now()) &&
+                appointment.getAppointmentTime().minusHours(2).isBefore(LocalTime.now())) {
+            throw new IllegalStateException("Cannot cancel appointments less than 2 hours before the scheduled time");
+        }
+
+        appointmentRepository.delete(appointment);
+    }
+
+
+    // Get appointment by ID (with patient verification) - Patient can only view their own appointments
+    public Appointment getAppointmentById(Long appointmentId, Long patientId, Long authenticatedPatientId) {
+        // Ensure patient can only access their own appointments
+        if (!patientId.equals(authenticatedPatientId)) {
+            throw new IllegalStateException("Access denied: You can only view your own appointments");
+        }
+
+        Appointment appointment = appointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new IllegalStateException("Appointment not found with ID: " + appointmentId));
+
+        // Verify this appointment belongs to the patient
+        if (!appointment.getPatient().getPatientId().equals(patientId)) {
+            throw new IllegalStateException("This appointment does not belong to patient ID: " + patientId);
+        }
+
+        return appointment;
+    }
+
+
 }

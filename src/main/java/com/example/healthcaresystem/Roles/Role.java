@@ -15,10 +15,21 @@ import static com.example.healthcaresystem.Roles.Permission.*;
 public enum Role {
 
     PATIENT(Set.of(
+            // Patient can read and update their own profile
+            PATIENT_READ,
+            PATIENT_UPDATE,
+
+            // Appointment permissions
             APPOINTMENT_CREATE,
             APPOINTMENT_DELETE,
             APPOINTMENT_UPDATE,
-            APPOINTMENT_READ
+            APPOINTMENT_READ,
+
+            // Patient can view their own medical records
+            MEDICAL_RECORD_READ,
+
+            // Patient can view their own prescriptions
+            PRESCRIPTION_READ
     )),
 
     DOCTOR(Set.of(
@@ -32,11 +43,10 @@ public enum Role {
             MEDICAL_RECORD_READ,
             MEDICAL_RECORD_UPDATE,
 
-
             PRESCRIPTION_READ,
+            PRESCRIPTION_CREATE,
             PRESCRIPTION_UPDATE
     )),
-
 
     ADMIN(Set.of(
             PATIENT_READ,
@@ -49,12 +59,10 @@ public enum Role {
             DOCTOR_DELETE,
             DOCTOR_UPDATE,
 
-
             APPOINTMENT_READ,
             APPOINTMENT_CREATE,
             APPOINTMENT_DELETE,
             APPOINTMENT_UPDATE,
-
 
             MEDICAL_RECORD_READ,
             MEDICAL_RECORD_CREATE,
@@ -65,10 +73,7 @@ public enum Role {
             PRESCRIPTION_CREATE,
             PRESCRIPTION_DELETE,
             PRESCRIPTION_UPDATE
-
-
     ));
-
 
     @Getter
     private final Set<Permission> permissions;
@@ -83,10 +88,5 @@ public enum Role {
         authorities.add(new SimpleGrantedAuthority("ROLE_"+this.name()));
         return authorities;
     }
-
-
-
-
-
 
 }

@@ -37,4 +37,6 @@ public interface AppointmentRepository extends JpaRepository<Appointment,Long> {
     // Find completed appointments
     List<Appointment> findByIsCompleted(boolean isCompleted);
 
+
+    Optional<Object> findByPatientPatientIdAndAppointmentDateAndAppointmentTime(Long authenticatedPatientId, LocalDate date, LocalTime time);
 }

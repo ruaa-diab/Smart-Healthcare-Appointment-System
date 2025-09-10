@@ -44,6 +44,8 @@ public class SecurityConfiguration {
     private final JwtAuthenticationFilter jwtAuthFilter;
     private final AuthenticationProvider authenticationProvider;
     private final LogoutHandler logoutHandler;
+    // Update your SecurityConfiguration to include the new endpoints
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -51,21 +53,17 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(req -> req
                         .requestMatchers(WHITE_LIST_URL).permitAll()
 
-                        // Admin endpoints - ONE SIMPLE RULE COVERS ALL
+                        // Admin endpoints - includes doctor availability management
                         .requestMatchers("/api/v1/admin/**").hasRole(ADMIN.name())
 
-                        // Doctor endpoints
+                        // Doctor endpoints - includes appointment management
                         .requestMatchers("/api/v1/doctor/**").hasAnyRole(ADMIN.name(), DOCTOR.name())
-                       // .requestMatchers("/api/v1/patient/**").hasAnyRole(ADMIN.name(), DOCTOR.name())
 
-                        // Patient endpoints
-                        .requestMatchers(GET, "/api/v1/patient/my-records").hasRole(PATIENT.name())
-                        .requestMatchers(POST, "/api/v1/patient/book-appointment").hasRole(PATIENT.name())
-                        .requestMatchers(GET, "/api/v1/patient/my-appointments").hasRole(PATIENT.name())
+                        // Patient endpoints - all patient operations
+                        .requestMatchers("/api/v1/patient/**").hasRole(PATIENT.name())
 
-                        // Public doctor search
-                        .requestMatchers(GET, "/api/v1/public/doctors/search").permitAll()
-                        .requestMatchers(GET, "/api/v1/public/doctors/*/available-slots").permitAll()
+                        // Public doctor viewing endpoints (no auth required)
+                        .requestMatchers(GET, "/api/v1/patient/doctors/**").permitAll()
 
                         .anyRequest().authenticated()
                 )
@@ -87,5 +85,4 @@ public class SecurityConfiguration {
                 );
 
         return http.build();
-    }
-}
+    }}

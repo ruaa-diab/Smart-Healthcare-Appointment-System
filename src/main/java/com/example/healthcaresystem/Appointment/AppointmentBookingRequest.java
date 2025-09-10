@@ -6,17 +6,15 @@ import java.time.LocalTime;
 
 @Data
 public class AppointmentBookingRequest {
-    private Long patientId;
     private Long doctorId;
-    private LocalDate appointmentDate;
-    private LocalTime appointmentTime;
+    private LocalDate date;
+    private LocalTime time;
 
-    public AppointmentBookingRequest() {}
-
-    public AppointmentBookingRequest(Long patientId, Long doctorId, LocalDate appointmentDate, LocalTime appointmentTime) {
-        this.patientId = patientId;
-        this.doctorId = doctorId;
-        this.appointmentDate = appointmentDate;
-        this.appointmentTime = appointmentTime;
-    }
+    // Getters and setters
+    public Long getDoctorId() { return doctorId; }
+    public void setDoctorId(Long doctorId) { this.doctorId = doctorId; }
+    public LocalDate getDate() { return date; }
+    public void setDate(LocalDate date) { this.date = date; }
+    public LocalTime getTime() { return time; }
+    public void setTime(LocalTime time) { this.time = time; }
 }

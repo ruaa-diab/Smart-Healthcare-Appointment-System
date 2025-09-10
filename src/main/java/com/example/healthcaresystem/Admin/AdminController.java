@@ -1,8 +1,6 @@
 package com.example.healthcaresystem.Admin;
 
-import com.example.healthcaresystem.Doctor.Doctor;
-import com.example.healthcaresystem.Doctor.DoctorRegistrationRequest;
-import com.example.healthcaresystem.Doctor.DoctorUpdateRequest;
+import com.example.healthcaresystem.Doctor.*;
 import com.example.healthcaresystem.Patient.Patient;
 import com.example.healthcaresystem.Patient.PatientRegistrationRequest;
 import com.example.healthcaresystem.Patient.PatientUpdateRequest;
@@ -173,4 +171,30 @@ public class AdminController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("An error occurred while deleting the patient");
         }
     }
+
+
+
+    // Add doctor availability
+
+    @PostMapping("/doctors/{doctorId}/availability")
+    public ResponseEntity<?> addDoctorAvailability(
+            @PathVariable Long doctorId,
+            @RequestBody DoctorAvailabilityRequest request) {
+
+        try {
+            Doctor doctor = adminService.addDoctorAvailability(
+                    doctorId,
+                    request.getDays(),           // List<WeekDays> e.g., SUNDAY-THURSDAY
+                    request.getStartTime(),      // 09:00
+                    request.getEndTime(),        // 17:00
+                    request.getIntervalMinutes() // 30
+            );
+            return ResponseEntity.ok(doctor);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(e.getMessage());
+        }
+    }
+
+
 }

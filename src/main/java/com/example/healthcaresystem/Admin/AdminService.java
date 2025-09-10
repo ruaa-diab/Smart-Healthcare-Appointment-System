@@ -1,8 +1,6 @@
 package com.example.healthcaresystem.Admin;
 
-import com.example.healthcaresystem.Doctor.Doctor;
-import com.example.healthcaresystem.Doctor.DoctorRepository;
-import com.example.healthcaresystem.Doctor.Speciality;
+import com.example.healthcaresystem.Doctor.*;
 import com.example.healthcaresystem.JWT.AuthenticationService;
 import com.example.healthcaresystem.Patient.Patient;
 import com.example.healthcaresystem.Patient.PatientRepository;
@@ -14,6 +12,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -218,4 +218,42 @@ public class AdminService {
     }
 
 
+
+
+
+
+
+
+
+
+
+@Transactional
+public Doctor addDoctorAvailability(Long doctorId, List<WeekDays> days,
+                                    LocalTime startTime, LocalTime endTime,
+                                    int intervalMinutes) {
+
+    Doctor doctor = this.doctorRepository.findById(doctorId)
+            .orElseThrow(() -> new IllegalStateException("Doctor not found with ID: " + doctorId));
+
+    for (WeekDays day : days) {
+        LocalTime time = startTime;
+
+        while (!time.isAfter(endTime.minusMinutes(intervalMinutes))) {
+            LocalTime currentTime = time; // effectively final for lambda
+
+            // Check if slot already exists
+            boolean exists = doctor.getTimeSlots().stream()
+                    .anyMatch(slot -> slot.getDayOfWeek() == day && slot.getAvailableTime().equals(currentTime));
+
+            if (!exists) {
+                doctor.getTimeSlots().add(new DoctorTimeSlot(day, currentTime));
+            }
+
+            time = time.plusMinutes(intervalMinutes);
+        }
+    }
+
+    return doctorRepository.save(doctor);
 }
+}
+

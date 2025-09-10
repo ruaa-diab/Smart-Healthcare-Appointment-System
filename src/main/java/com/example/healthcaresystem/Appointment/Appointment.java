@@ -51,4 +51,16 @@ public class Appointment {
         this.appointmentDate = appointmentDate;
         this.appointmentTime = appointmentTime;
     }
+
+    @Override
+    public String toString() {
+        return "Appointment{" +
+                "doctor=" + doctor.getDoctorId() +
+                ", id=" + id +
+                ", patient=" + patient +
+                ", isCompleted=" + isCompleted +
+                ", appointmentDate=" + appointmentDate +
+                ", appointmentTime=" + appointmentTime +
+                '}';
+    }
 }

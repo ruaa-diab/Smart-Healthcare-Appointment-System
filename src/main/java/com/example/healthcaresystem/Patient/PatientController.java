@@ -6,14 +6,20 @@ import com.example.healthcaresystem.Doctor.Doctor;
 import com.example.healthcaresystem.Doctor.Speciality;
 import com.example.healthcaresystem.MedicalRecord.MedicalRecord;
 import com.example.healthcaresystem.Prescription.Prescription;
+import com.example.healthcaresystem.User.User;
+import com.example.healthcaresystem.User.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -23,195 +29,238 @@ import java.util.Map;
 public class PatientController {
 
     private final PatientService patientService;
+    private final UserRepository userRepository;
 
-    // Get patient profile
-    @GetMapping("/profile/{patientId}")
-    public ResponseEntity<?> getPatientProfile(@PathVariable Long patientId) {
+    // Helper method to extract patient ID from authentication
+    // Fixed helper method to extract patient ID from authentication
+    private Long getAuthenticatedPatientId(Authentication authentication) {
+        String email = authentication.getName(); // This is the email from JWT
+
+        // Look up the user by email to get their role_id (which should be patient_id)
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new IllegalStateException("User not found: " + email));
+
+        // Verify this is actually a patient
+        if (!user.getRole().toString().equalsIgnoreCase("PATIENT")) {
+            throw new IllegalStateException("User is not a patient: " + email);
+        }
+
+        return user.getRoleId(); // This should be the patient_id
+    }
+    // Get patient profile - Only their own
+    @GetMapping("/profile")
+    public ResponseEntity<?> getPatientProfile(Authentication authentication) {
         try {
-            Patient patient = patientService.getPatientById(patientId);
+            Long authenticatedPatientId = getAuthenticatedPatientId(authentication);
+            Patient patient = patientService.getPatientById(authenticatedPatientId, authenticatedPatientId);
             return ResponseEntity.ok(patient);
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+            return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
 
-    // Update patient profile
-    @PutMapping("/profile/{patientId}")
+    // Update patient profile - Only their own
+    @PutMapping("/profile")
     public ResponseEntity<?> updatePatientProfile(
-            @PathVariable Long patientId,
-            @RequestBody PatientUpdateRequest request) {
+            @RequestBody PatientUpdateRequest request,
+            Authentication authentication) {
         try {
-            Patient patient = patientService.updatePatientProfile(
-                    patientId,
+            Long authenticatedPatientId = getAuthenticatedPatientId(authentication);
+            Patient updatedPatient = patientService.updatePatientProfile(
+                    authenticatedPatientId,
                     request.getFirstName(),
                     request.getLastName(),
                     request.getDateOfBirth(),
-                    request.getPhoneNumber()
+                    request.getPhoneNumber(),
+                    authenticatedPatientId
             );
-            return ResponseEntity.ok(patient);
+            return ResponseEntity.ok(updatedPatient);
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(e.getMessage());
+            return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
 
-    // Search doctors by specialty
-    @GetMapping("/doctors/search")
-    public ResponseEntity<?> searchDoctorsBySpecialty(@RequestParam Speciality speciality) {
+    // Get patient's medical record - Only their own
+    @GetMapping("/medical-record")
+    public ResponseEntity<?> getPatientMedicalRecord(Authentication authentication) {
         try {
-            List<Doctor> doctors = patientService.searchDoctorsBySpecialty(speciality);
+            Long authenticatedPatientId = getAuthenticatedPatientId(authentication);
+            MedicalRecord record = patientService.getPatientMedicalRecord(authenticatedPatientId, authenticatedPatientId);
+            return ResponseEntity.ok(record);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+
+    // Get patient's prescriptions - Only their own
+    @GetMapping("/prescriptions")
+    public ResponseEntity<?> getPatientPrescriptions(Authentication authentication) {
+        try {
+            Long authenticatedPatientId = getAuthenticatedPatientId(authentication);
+            List<Prescription> prescriptions = patientService.getPatientPrescriptions(authenticatedPatientId, authenticatedPatientId);
+            return ResponseEntity.ok(prescriptions);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+
+    // Get patient's active prescriptions - Only their own
+    @GetMapping("/prescriptions/active")
+    @PreAuthorize("hasAuthority('prescription:read')")
+    public ResponseEntity<?> getPatientActivePrescriptions(Authentication authentication) {
+        try {
+            Long authenticatedPatientId = getAuthenticatedPatientId(authentication);
+            List<Prescription> prescriptions = patientService.getPatientActivePrescriptions(authenticatedPatientId, authenticatedPatientId);
+            return ResponseEntity.ok(prescriptions);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+
+    // Search doctors by specialty (no authentication required for viewing doctors)
+    @GetMapping("/doctors/search")
+    public ResponseEntity<?> searchDoctorsBySpecialty(@RequestParam Speciality specialty) {
+        try {
+            List<Doctor> doctors = patientService.searchDoctorsBySpecialty(specialty);
             return ResponseEntity.ok(doctors);
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+            return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
 
-    // Get all doctors
+    // Get all doctors (no authentication required for viewing doctors)
     @GetMapping("/doctors")
     public ResponseEntity<?> getAllDoctors() {
         try {
             List<Doctor> doctors = patientService.getAllDoctors();
             return ResponseEntity.ok(doctors);
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+            return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
 
-    // Get doctor by ID
+    // Get doctor by ID (no authentication required for viewing doctor info)
     @GetMapping("/doctors/{doctorId}")
     public ResponseEntity<?> getDoctorById(@PathVariable Long doctorId) {
         try {
             Doctor doctor = patientService.getDoctorById(doctorId);
             return ResponseEntity.ok(doctor);
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+            return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
 
-    // Get available slots for a doctor on a specific date
-    @GetMapping("/doctors/{doctorId}/available-slots")
-    public ResponseEntity<?> getAvailableSlots(
-            @PathVariable Long doctorId,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        try {
-            List<LocalTime> availableSlots = patientService.getAvailableSlots(doctorId, date);
-            return ResponseEntity.ok(availableSlots);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
-        }
-    }
-
-    // Check if slot is available
-    @GetMapping("/doctors/{doctorId}/check-availability")
-    public ResponseEntity<?> checkSlotAvailability(
+    //  Get available slots or check a specific slot
+    @GetMapping("/doctors/{doctorId}/slots")
+    public ResponseEntity<?> getSlots(
             @PathVariable Long doctorId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime time) {
-        try {
-            boolean available = patientService.isSlotAvailable(doctorId, date, time);
-            return ResponseEntity.ok(Map.of("available", available));
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime time) {
+
+        if (time != null) {
+            // Check specific time slot availability
+            boolean isAvailable = patientService.isSlotAvailable(doctorId, date, time);
+            return ResponseEntity.ok(Map.of("time", time, "available", isAvailable));
+        } else {
+            // Return all available slots for the day
+            return ResponseEntity.ok(patientService.getAvailableSlots(doctorId, date));
         }
     }
 
-    // Book appointment
-    @PostMapping("/appointments/book")
-    public ResponseEntity<?> bookAppointment(@RequestBody AppointmentBookingRequest request) {
+    // Book appointment - Only for authenticated patient
+    @PostMapping("/doctors/{doctorId}/book")
+    public ResponseEntity<?> bookAppointment(
+            @PathVariable Long doctorId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime time,
+            Authentication authentication) {
         try {
-            Appointment appointment = patientService.bookAppointment(
-                    request.getPatientId(),
-                    request.getDoctorId(),
-                    request.getAppointmentDate(),
-                    request.getAppointmentTime()
-            );
-            return ResponseEntity.status(HttpStatus.CREATED).body(appointment);
-        } catch (IllegalArgumentException e) {
+            Long authenticatedPatientId = getAuthenticatedPatientId(authentication);
+            Appointment appointment = patientService.bookAppointment(doctorId, authenticatedPatientId, date, time);
+
+            return ResponseEntity.ok("an appointment with the id "+appointment.getId()+" was created for you at "+time);
+        } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
-        } catch (IllegalStateException e) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("An error occurred while booking the appointment");
         }
     }
 
-    // Get patient's appointments
-    @GetMapping("/{patientId}/appointments")
-    public ResponseEntity<?> getPatientAppointments(@PathVariable Long patientId) {
-        try {
-            List<Appointment> appointments = patientService.getPatientAppointments(patientId);
-            return ResponseEntity.ok(appointments);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
-        }
-    }
-
-    // Get patient's upcoming appointments
-    @GetMapping("/{patientId}/appointments/upcoming")
-    public ResponseEntity<?> getPatientUpcomingAppointments(@PathVariable Long patientId) {
-        try {
-            List<Appointment> appointments = patientService.getPatientUpcomingAppointments(patientId);
-            return ResponseEntity.ok(appointments);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
-        }
-    }
-
-    // Get appointment by ID
-    @GetMapping("/{patientId}/appointments/{appointmentId}")
-    public ResponseEntity<?> getAppointmentById(
-            @PathVariable Long patientId,
-            @PathVariable Long appointmentId) {
-        try {
-            Appointment appointment = patientService.getAppointmentById(appointmentId, patientId);
-            return ResponseEntity.ok(appointment);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
-        }
-    }
-
-    // Cancel appointment
-    @DeleteMapping("/{patientId}/appointments/{appointmentId}")
+    //  Cancel appointment - Only authenticated patient's own appointments
+    @DeleteMapping("/appointments/{appointmentId}/cancel")
     public ResponseEntity<?> cancelAppointment(
-            @PathVariable Long patientId,
-            @PathVariable Long appointmentId) {
+            @PathVariable Long appointmentId,
+            Authentication authentication) {
         try {
-            patientService.cancelAppointment(appointmentId, patientId);
-            return ResponseEntity.ok(Map.of("message", "Appointment cancelled successfully"));
+            Long authenticatedPatientId = getAuthenticatedPatientId(authentication);
+            patientService.cancelAppointment(appointmentId, authenticatedPatientId);
+
+            // Return cancellation confirmation with IDs
+            Map<String, Object> response = Map.of(
+                    "appointmentId", appointmentId,
+                    "patientId", authenticatedPatientId,
+                    "message", "Appointment cancelled successfully"
+            );
+
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+            return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
 
-    // Get patient's medical records
-    @GetMapping("/{patientId}/medical-records")
-    public ResponseEntity<?> getPatientMedicalRecords(@PathVariable Long patientId) {
+
+
+
+
+    @GetMapping("/appointments/see")
+    public ResponseEntity<?> getPatientUpcomingAppointments(Authentication authentication) {
         try {
-            MedicalRecord record = patientService.getPatientMedicalRecord(patientId);
-            return ResponseEntity.ok(record);
+            Long authenticatedPatientId = getAuthenticatedPatientId(authentication);
+            List<Appointment> appointments = patientService.getPatientAppointments(authenticatedPatientId, authenticatedPatientId);
+
+            List<Map<String, Object>> cleanAppointments = new ArrayList<>();
+            for (Appointment apt : appointments) {
+                Map<String, Object> appointmentData = new HashMap<>();
+                appointmentData.put("appointmentId", apt.getId());
+                appointmentData.put("date", apt.getAppointmentDate());
+                appointmentData.put("time", apt.getAppointmentTime());
+                appointmentData.put("doctorName", apt.getDoctor().getFirstName() + " " + apt.getDoctor().getLastName());
+                cleanAppointments.add(appointmentData);
+            }
+            return ResponseEntity.ok(cleanAppointments);
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+            return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
 
-    // Get patient's prescriptions
-    @GetMapping("/{patientId}/prescriptions")
-    public ResponseEntity<?> getPatientPrescriptions(@PathVariable Long patientId) {
+    // Get specific appointment - Only their own
+    @GetMapping("/appointments/{appointmentId}")
+    public ResponseEntity<?> getAppointmentById(
+            @PathVariable Long appointmentId,
+            Authentication authentication) {
         try {
-            List<Prescription> prescriptions = patientService.getPatientPrescriptions(patientId);
-            return ResponseEntity.ok(prescriptions);
+            Long authenticatedPatientId = getAuthenticatedPatientId(authentication);
+            Appointment apt = patientService.getAppointmentById(appointmentId, authenticatedPatientId, authenticatedPatientId);
+            List<Map<String, Object>> cleanAppointments = new ArrayList<>();
+
+                Map<String, Object> appointmentData = new HashMap<>();
+                appointmentData.put("appointmentId", apt.getId());
+                appointmentData.put("date", apt.getAppointmentDate());
+                appointmentData.put("time", apt.getAppointmentTime());
+                appointmentData.put("doctorName", apt.getDoctor().getFirstName() + " " + apt.getDoctor().getLastName());
+                cleanAppointments.add(appointmentData);
+
+            return ResponseEntity.ok(cleanAppointments);
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+            return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
 
-    // Get patient's active prescriptions
-    @GetMapping("/{patientId}/prescriptions/active")
-    public ResponseEntity<?> getPatientActivePrescriptions(@PathVariable Long patientId) {
-        try {
-            List<Prescription> prescriptions = patientService.getPatientActivePrescriptions(patientId);
-            return ResponseEntity.ok(prescriptions);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
-        }
-    }
+
+
+
+
+
+
+
+
+
 }

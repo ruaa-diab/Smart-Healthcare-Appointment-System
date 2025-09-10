@@ -1,6 +1,8 @@
 package com.example.healthcaresystem.Doctor;
 
 import ch.qos.logback.classic.spi.IThrowableProxy;
+import com.example.healthcaresystem.Appointment.Appointment;
+import com.example.healthcaresystem.Appointment.AppointmentRepository;
 import com.example.healthcaresystem.MedicalRecord.MedicalRecord;
 import com.example.healthcaresystem.MedicalRecord.MedicalRecordRepository;
 import com.example.healthcaresystem.Patient.Patient;
@@ -8,12 +10,15 @@ import com.example.healthcaresystem.Patient.PatientRepository;
 import com.example.healthcaresystem.Prescription.Prescription;
 import com.example.healthcaresystem.Prescription.PrescriptionRepository;
 import com.mongodb.internal.connection.tlschannel.NeedsWriteException;
+import jakarta.transaction.Transactional;
 import lombok.Data;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 @Service
@@ -23,15 +28,16 @@ public class DoctorService {
     private final PatientRepository patientRepository ;
     private final MedicalRecordRepository medicalRecordRepository ;
     private final PrescriptionRepository prescriptionRepository;
-
+private final AppointmentRepository appointmentRepository;
 
 
     @Autowired
-    public DoctorService(DoctorRepository doctorRepository, PatientRepository patientRepository, MedicalRecordRepository medicalRecordRepository, PrescriptionRepository prescriptionRepository) {
+    public DoctorService(DoctorRepository doctorRepository, PatientRepository patientRepository, MedicalRecordRepository medicalRecordRepository, PrescriptionRepository prescriptionRepository, AppointmentRepository appointmentRepository) {
         this.doctorRepository = doctorRepository;
         this.patientRepository = patientRepository;
         this.medicalRecordRepository = medicalRecordRepository;
         this.prescriptionRepository = prescriptionRepository;
+        this.appointmentRepository = appointmentRepository;
     }
 
 
@@ -198,6 +204,69 @@ public class DoctorService {
     }
 
 
+    @Transactional
+    public Doctor addDoctorAvailability(Long doctorId, List<WeekDays> days,
+                                        LocalTime startTime, LocalTime endTime,
+                                        int intervalMinutes) {
 
+        Doctor doctor = doctorRepository.findById(doctorId)
+                .orElseThrow(() -> new IllegalStateException("Doctor not found with ID: " + doctorId));
 
+        for (WeekDays day : days) {
+            LocalTime time = startTime;
+
+            while (!time.isAfter(endTime.minusMinutes(intervalMinutes))) {
+                LocalTime currentTime = time; // effectively final for lambda
+
+                // Check if slot already exists
+                boolean exists = doctor.getTimeSlots().stream()
+                        .anyMatch(slot -> slot.getDayOfWeek() == day && slot.getAvailableTime().equals(currentTime));
+
+                if (!exists) {
+                    doctor.getTimeSlots().add(new DoctorTimeSlot(day, currentTime));
+                }
+
+                time = time.plusMinutes(intervalMinutes);
+            }
+        }
+
+        return doctorRepository.save(doctor);
+    }
+
+    // Add these methods to your DoctorService class
+
+    // Get doctor's appointments - Doctor can only view their own appointments
+    public List<Appointment> getDoctorAppointments(Long doctorId, Long authenticatedDoctorId) {
+        // Ensure doctor can only access their own appointments
+        if (!doctorId.equals(authenticatedDoctorId)) {
+            throw new IllegalStateException("Access denied: You can only view your own appointments");
+        }
+
+        // Verify doctor exists
+        getDoctorById(doctorId);
+
+        List<Appointment> appointments = appointmentRepository.findByDoctorDoctorId(doctorId);
+        if (appointments.isEmpty()) {
+            throw new IllegalStateException("No appointments found for doctor ID: " + doctorId);
+        }
+        return appointments;
+    }
+
+    // Get specific appointment by ID - Doctor can only view their own appointments
+    public Appointment getDoctorAppointmentById(Long appointmentId, Long doctorId, Long authenticatedDoctorId) {
+        // Ensure doctor can only access their own appointments
+        if (!doctorId.equals(authenticatedDoctorId)) {
+            throw new IllegalStateException("Access denied: You can only view your own appointments");
+        }
+
+        Appointment appointment = appointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new IllegalStateException("Appointment not found with ID: " + appointmentId));
+
+        // Verify this appointment belongs to the doctor
+        if (!Objects.equals(appointment.getDoctor().getDoctorId(), doctorId)) {
+            throw new IllegalStateException("This appointment does not belong to doctor ID: " + doctorId);
+        }
+
+        return appointment;
+    }
 }

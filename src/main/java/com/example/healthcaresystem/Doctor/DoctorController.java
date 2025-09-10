@@ -1,5 +1,7 @@
 package com.example.healthcaresystem.Doctor;
 
+import com.example.healthcaresystem.Appointment.Appointment;
+import com.example.healthcaresystem.Appointment.AppointmentUpdateRequest;
 import com.example.healthcaresystem.MedicalRecord.LabResultRequest;
 import com.example.healthcaresystem.MedicalRecord.MedicalNoteRequest;
 import com.example.healthcaresystem.MedicalRecord.MedicalRecord;
@@ -7,12 +9,18 @@ import com.example.healthcaresystem.Patient.Patient;
 import com.example.healthcaresystem.Prescription.Prescription;
 import com.example.healthcaresystem.Prescription.PrescriptionRequest;
 import com.example.healthcaresystem.Prescription.PrescriptionUpdateRequest;
+import com.example.healthcaresystem.User.User;
+import com.example.healthcaresystem.User.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -22,6 +30,8 @@ import java.util.Map;
 public class DoctorController {
 
     private final DoctorService doctorService;
+    private final UserRepository userRepository; // Add this field
+
 
     // Get doctor profile
     @GetMapping("/profile/{doctorId}")
@@ -102,7 +112,7 @@ public class DoctorController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(e.getMessage());
+            return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
 
@@ -195,6 +205,76 @@ public class DoctorController {
             return ResponseEntity.ok(prescription);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+        }
+    }
+
+
+
+
+
+
+
+
+    // Helper method to extract doctor ID from authentication (similar to patient)
+    private Long getAuthenticatedDoctorId(Authentication authentication) {
+        String email = authentication.getName(); // This is the email from JWT
+
+        // Look up the user by email to get their role_id (which should be doctor_id)
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new IllegalStateException("User not found: " + email));
+
+        // Verify this is actually a doctor
+        if (!user.getRole().toString().equalsIgnoreCase("DOCTOR")) {
+            throw new IllegalStateException("User is not a doctor: " + email);
+        }
+
+        return user.getRoleId(); // This should be the doctor_id
+    }
+
+    // Get doctor's appointments - Only their own
+    @GetMapping("/appointments/see")
+    public ResponseEntity<?> getDoctorAppointments(Authentication authentication) {
+        try {
+            Long authenticatedDoctorId = getAuthenticatedDoctorId(authentication);
+            List<Appointment> appointments = doctorService.getDoctorAppointments(authenticatedDoctorId, authenticatedDoctorId);
+
+            List<Map<String, Object>> cleanAppointments = new ArrayList<>();
+            for (Appointment apt : appointments) {
+                Map<String, Object> appointmentData = new HashMap<>();
+                appointmentData.put("appointmentId", apt.getId());
+                appointmentData.put("date", apt.getAppointmentDate());
+                appointmentData.put("time", apt.getAppointmentTime());
+                appointmentData.put("patientName", apt.getPatient().getFirstName() + " " + apt.getPatient().getLastName());
+                appointmentData.put("patientId", apt.getPatient().getPatientId());
+                cleanAppointments.add(appointmentData);
+            }
+            return ResponseEntity.ok(cleanAppointments);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+
+    // Get specific appointment - Only their own
+    @GetMapping("/appointments/{appointmentId}")
+    public ResponseEntity<?> getDoctorAppointmentById(
+            @PathVariable Long appointmentId,
+            Authentication authentication) {
+        try {
+            Long authenticatedDoctorId = getAuthenticatedDoctorId(authentication);
+            Appointment apt = doctorService.getDoctorAppointmentById(appointmentId, authenticatedDoctorId, authenticatedDoctorId);
+
+            List<Map<String, Object>> cleanAppointments = new ArrayList<>();
+            Map<String, Object> appointmentData = new HashMap<>();
+            appointmentData.put("appointmentId", apt.getId());
+            appointmentData.put("date", apt.getAppointmentDate());
+            appointmentData.put("time", apt.getAppointmentTime());
+            appointmentData.put("patientName", apt.getPatient().getFirstName() + " " + apt.getPatient().getLastName());
+            appointmentData.put("patientId", apt.getPatient().getPatientId());
+            cleanAppointments.add(appointmentData);
+
+            return ResponseEntity.ok(cleanAppointments);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
 }
