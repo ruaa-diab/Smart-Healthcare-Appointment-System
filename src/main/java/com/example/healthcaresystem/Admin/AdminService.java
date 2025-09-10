@@ -8,6 +8,9 @@ import com.example.healthcaresystem.Roles.Role;
 import com.example.healthcaresystem.User.UserRepository;
 import lombok.Data;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +38,8 @@ public class AdminService {
     }
 
 
+    @Cacheable(value = "doctorsCache", key = "'allDoctors'")
+
     public List<Doctor> getDoctors() {
         List<Doctor> doctors = this.doctorRepository.findAll();
         if (doctors.isEmpty()) {
@@ -43,12 +48,16 @@ public class AdminService {
         return doctors;
     }
 
+    @Cacheable(value = "doctorsCache", key = "#doctorId")
+
     public Doctor getDoctorById(Long doctorId) {
         return this.doctorRepository.findById(doctorId)
                 .orElseThrow(() -> new IllegalStateException("Doctor with ID " + doctorId + " not found"));
     }
 
     @Transactional
+    @CacheEvict(value = "doctorsCache", key = "'allDoctors'")
+
     public Doctor createDoctor(String firstName, String lastName, String email, String password, Speciality speciality) {
 
         if (firstName == null || firstName.trim().isEmpty()) {
@@ -86,6 +95,8 @@ public class AdminService {
         // Return the saved doctor
         return savedDoctor;
     }
+    @CachePut(value = "doctorsCache", key = "#doctorId")
+    @CacheEvict(value = "doctorsCache", key = "'allDoctors'")
     @Transactional
     public Doctor updateDoctor(Long doctorId, String firstName, String lastName, Speciality speciality) {
         Doctor doctor = getDoctorById(doctorId);
@@ -104,6 +115,7 @@ public class AdminService {
     }
 
     @Transactional
+    @CacheEvict(value = "doctorsCache", allEntries = true)
     public void deleteDoctor(Long doctorId) {
         Doctor doctor = getDoctorById(doctorId);
 
@@ -116,6 +128,7 @@ public class AdminService {
 
     // PATIENT OPERATIONS
 
+    @Cacheable(value = "patientsCache", key = "'allPatients'")
     public List<Patient> getPatients() {
         List<Patient> patients = this.patientRepository.findAll();
         if (patients.isEmpty()) {
@@ -124,12 +137,14 @@ public class AdminService {
         return patients;
     }
 
+    @Cacheable(value = "patientsCache", key = "#patientId")
     public Patient getPatientById(Long patientId) {
         return this.patientRepository.findById(patientId)
                 .orElseThrow(() -> new IllegalStateException("Patient with ID " + patientId + " not found"));
     }
 
     @Transactional
+    @CacheEvict(value = "patientsCache", key = "'allPatients'")
     public Patient createPatient(String firstName, String lastName, String email, String password,
                                  LocalDate dateOfBirth, String phoneNumber) {
         validatePatientInput(firstName, lastName, email, dateOfBirth, phoneNumber);
@@ -151,6 +166,8 @@ public class AdminService {
         return savedPatient;
     }
 
+    @CachePut(value = "patientsCache", key = "#patientId")
+    @CacheEvict(value = "patientsCache", key = "'allPatients'")
     @Transactional
     public Patient updatePatient(Long patientId, String firstName, String lastName,
                                  LocalDate dateOfBirth, String phoneNumber) {
@@ -172,6 +189,7 @@ public class AdminService {
         return patientRepository.save(patient);
     }
 
+    @CacheEvict(value = "patientsCache", allEntries = true)
     @Transactional
     public void deletePatient(Long patientId) {
         Patient patient = getPatientById(patientId);
@@ -226,7 +244,7 @@ public class AdminService {
 
 
 
-
+    @CacheEvict(value = "doctorsCache", key = "#doctorId")
 @Transactional
 public Doctor addDoctorAvailability(Long doctorId, List<WeekDays> days,
                                     LocalTime startTime, LocalTime endTime,

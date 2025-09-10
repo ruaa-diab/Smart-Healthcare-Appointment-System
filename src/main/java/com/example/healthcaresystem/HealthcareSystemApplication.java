@@ -4,11 +4,13 @@ import com.example.healthcaresystem.MedicalRecord.MedicalRecord;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.domain.EntityScan;
+import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.data.mongodb.repository.config.EnableMongoRepositories;
 
 
 @SpringBootApplication
+@EnableCaching
 @EntityScan(basePackages = {
         "com.example.healthcaresystem.Admin",
         "com.example.healthcaresystem.Appointment",
@@ -29,6 +31,7 @@ import org.springframework.data.mongodb.repository.config.EnableMongoRepositorie
         "com.example.healthcaresystem.MedicalRecord",
         "com.example.healthcaresystem.Prescription"
 })
+
 
 
 

@@ -8,6 +8,9 @@ import com.example.healthcaresystem.MedicalRecord.MedicalRecordRepository;
 import com.example.healthcaresystem.Prescription.Prescription;
 import com.example.healthcaresystem.Prescription.PrescriptionRepository;
 import jakarta.transaction.Transactional;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -34,7 +37,7 @@ public class PatientService {
         this.prescriptionRepository = prescriptionRepository;
     }
 
-    // Get patient by ID - Patient can only access their own profile
+    @Cacheable(value = "patientsCache", key = "#patientId")
     public Patient getPatientById(Long patientId, Long authenticatedPatientId) {
         if (!patientId.equals(authenticatedPatientId)) {
             throw new IllegalStateException("Access denied: You can only access your own profile");
@@ -49,7 +52,7 @@ public class PatientService {
                 .orElseThrow(() -> new IllegalStateException("Patient not found with ID: " + patientId));
     }
 
-    // Search doctors by specialty
+    @Cacheable(value = "doctorsCache", key = "#speciality.name()")
     public List<Doctor> searchDoctorsBySpecialty(Speciality speciality) {
         List<Doctor> doctors = doctorRepository.findBySpeciality(speciality);
         if (doctors.isEmpty()) {
@@ -58,7 +61,7 @@ public class PatientService {
         return doctors;
     }
 
-    // Get all doctors
+    @Cacheable(value = "doctorsCache", key = "#speciality.name()")
     public List<Doctor> getAllDoctors() {
         List<Doctor> doctors = doctorRepository.findAll();
         if (doctors.isEmpty()) {
@@ -67,7 +70,7 @@ public class PatientService {
         return doctors;
     }
 
-    // Get doctor by ID
+    @Cacheable(value = "doctorsCache", key = "#doctorId")
     public Doctor getDoctorById(Long doctorId) {
         return doctorRepository.findById(doctorId)
                 .orElseThrow(() -> new IllegalStateException("Doctor not found with ID: " + doctorId));
@@ -75,7 +78,7 @@ public class PatientService {
 
 
 
-    // Get patient's appointments - Patient can only view their own appointments
+    @Cacheable(value = "appointmentsCache", key = "'patient_' + #patientId + '_appointments'")
     public List<Appointment> getPatientAppointments(Long patientId, Long authenticatedPatientId) {
         // Ensure patient can only access their own appointments
         if (!patientId.equals(authenticatedPatientId)) {
@@ -92,20 +95,9 @@ public class PatientService {
         return appointments;
     }
 
-//    // Get patient's upcoming appointments - Patient can only view their own
-//    public List<Appointment> getPatientUpcomingAppointments(Long patientId, Long authenticatedPatientId) {
-//        // Ensure patient can only access their own appointments
-//        if (!patientId.equals(authenticatedPatientId)) {
-//            throw new IllegalStateException("Access denied: You can only view your own appointments");
-//        }
-//
-//        getPatientByIdInternal(patientId);
-//
-//        return appointmentRepository.findByPatientPatientIdAndAppointmentDateGreaterThanEqual(
-//                patientId, LocalDate.now());
-//    }
 
-    // View patient's medical records - Patient can only view their own records
+
+    @Cacheable(value = "medicalRecordsCache", key = "#patientId")
     public MedicalRecord getPatientMedicalRecord(Long patientId, Long authenticatedPatientId) {
         // Ensure patient can only access their own medical records
         if (!patientId.equals(authenticatedPatientId)) {
@@ -122,7 +114,7 @@ public class PatientService {
         return record.get();
     }
 
-    // Get patient's prescriptions - Patient can only view their own prescriptions
+    @Cacheable(value = "prescriptionsCache", key = "'patient_' + #patientId + '_prescriptions'")
     public List<Prescription> getPatientPrescriptions(Long patientId, Long authenticatedPatientId) {
         // Ensure patient can only access their own prescriptions
         if (!patientId.equals(authenticatedPatientId)) {
@@ -139,7 +131,7 @@ public class PatientService {
         return prescriptions;
     }
 
-    // Get patient's active prescriptions - Patient can only view their own active prescriptions
+    @Cacheable(value = "prescriptionsCache", key = "'patient_' + #patientId + '_active_prescriptions'")
     public List<Prescription> getPatientActivePrescriptions(Long patientId, Long authenticatedPatientId) {
         // Ensure patient can only access their own prescriptions
         if (!patientId.equals(authenticatedPatientId)) {
@@ -156,6 +148,8 @@ public class PatientService {
 
     // Update patient profile - Patient can only update their own profile
     @Transactional
+    @CachePut(value = "patientsCache", key = "#patientId")
+
     public Patient updatePatientProfile(Long patientId, String firstName, String lastName,
                                         LocalDate dateOfBirth, String phoneNumber, Long authenticatedPatientId) {
         // Ensure patient can only update their own profile
@@ -180,6 +174,8 @@ public class PatientService {
 
         return patientRepository.save(patient);
     }
+    @Cacheable(value = "doctorsCache", key = "'doctor_' + #doctorId + '_slots_' + #date.toString()")
+
     public List<LocalTime> getAvailableSlots(Long doctorId, LocalDate date) {
         Doctor doctor = doctorRepository.findById(doctorId)
                 .orElseThrow(() -> new IllegalStateException("Doctor not found"));
@@ -212,6 +208,8 @@ public class PatientService {
 
     // Book appointment - No need for separate patientId parameter
     @Transactional
+    @CacheEvict(value = {"appointmentsCache", "doctorsCache"},
+            key = "{'patient_' + #authenticatedPatientId + '_appointments', 'doctor_' + #doctorId + '_slots_' + #date.toString()}")
     public Appointment bookAppointment(Long doctorId, Long authenticatedPatientId,
                                        LocalDate date, LocalTime time) {
         Doctor doctor = doctorRepository.findById(doctorId)
@@ -246,6 +244,8 @@ public class PatientService {
 
     //  Cancel appointment - Only authenticated patient's own appointments
     @Transactional
+    @CacheEvict(value = "appointmentsCache", key = "'patient_' + #authenticatedPatientId + '_appointments'")
+
     public void cancelAppointment(Long appointmentId, Long authenticatedPatientId) {
         Appointment appointment = appointmentRepository.findById(appointmentId)
                 .orElseThrow(() -> new IllegalStateException("Appointment not found"));
@@ -265,7 +265,7 @@ public class PatientService {
     }
 
 
-    // Get appointment by ID (with patient verification) - Patient can only view their own appointments
+    @Cacheable(value = "appointmentsCache", key = "'appointment_' + #appointmentId")
     public Appointment getAppointmentById(Long appointmentId, Long patientId, Long authenticatedPatientId) {
         // Ensure patient can only access their own appointments
         if (!patientId.equals(authenticatedPatientId)) {

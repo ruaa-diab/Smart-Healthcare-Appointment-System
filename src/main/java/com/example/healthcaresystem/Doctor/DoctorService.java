@@ -13,6 +13,9 @@ import com.mongodb.internal.connection.tlschannel.NeedsWriteException;
 import jakarta.transaction.Transactional;
 import lombok.Data;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -41,11 +44,14 @@ private final AppointmentRepository appointmentRepository;
     }
 
 
+    @Cacheable(value = "doctorsCache", key = "#doctorId")
+
     public Doctor getDoctorById(Long doctorId) {
         return doctorRepository.findById(doctorId)
                 .orElseThrow(() -> new IllegalStateException("Doctor not found with ID: " + doctorId));
     }
 
+    @Cacheable(value = "patientsCache", key = "'allPatients'")
 
     public List<Patient> getAllPatients() {
         List<Patient> patients = patientRepository.findAll();
@@ -55,11 +61,14 @@ private final AppointmentRepository appointmentRepository;
         return patients;
     }
 
+    @Cacheable(value = "patientsCache", key = "#patientId")
 
     public Patient getPatientById(Long patientId) {
         return patientRepository.findById(patientId)
                 .orElseThrow(() -> new IllegalStateException("Patient not found with ID: " + patientId));
     }
+    @Cacheable(value = "medicalRecordsCache", key = "#patientId")
+
     public MedicalRecord getPatientMedicalRecord(Long patientId) {
         // First verify patient exists
         getPatientById(patientId);
@@ -72,6 +81,7 @@ private final AppointmentRepository appointmentRepository;
 
 
 
+    @CacheEvict(value = "medicalRecordsCache", key = "#patientId")
 
     public MedicalRecord addMedicalNote(Long patientId, Long doctorId, String noteContent) {
         if (noteContent == null || noteContent.trim().isEmpty()) {
@@ -92,6 +102,7 @@ private final AppointmentRepository appointmentRepository;
         return medicalRecordRepository.save(record);
     }
 
+    @CacheEvict(value = "medicalRecordsCache", key = "#patientId")
     public MedicalRecord addLabResult(Long patientId, String testType, String result) {
         if (testType == null || testType.trim().isEmpty()) {
             throw new IllegalArgumentException("Test type cannot be empty");
@@ -113,6 +124,8 @@ private final AppointmentRepository appointmentRepository;
         return medicalRecordRepository.save(record);
     }
 
+    @CacheEvict(value = {"prescriptionsCache", "medicalRecordsCache"},
+            key = "{'patient_' + #patientId + '_prescriptions', #patientId}")
     public Prescription createPrescription(Long patientId, Long doctorId, List<String> medications) {
         if (medications == null || medications.isEmpty()) {
             throw new IllegalArgumentException("Medications list cannot be empty");
@@ -138,7 +151,7 @@ private final AppointmentRepository appointmentRepository;
     }
 
 
-    // Get all prescriptions by doctor
+    @Cacheable(value = "prescriptionsCache", key = "'doctor_' + #doctorId + '_prescriptions'")
     public List<Prescription> getPrescriptionsByDoctor(Long doctorId) {
         // Verify doctor exists
         if(getDoctorById(doctorId)==null){
@@ -153,6 +166,7 @@ private final AppointmentRepository appointmentRepository;
         return prescriptionRepository.findByDoctorId(doctorId);
     }
 
+    @Cacheable(value = "prescriptionsCache", key = "'patient_' + #patientId + '_prescriptions'")
     public List<Prescription> getPrescriptionsByPatient(Long patientId) {
         // Verify patient exists
         if(getPatientById(patientId)==null){
@@ -167,6 +181,7 @@ private final AppointmentRepository appointmentRepository;
         return prescriptionRepository.findByPatientId(patientId);
     }
 
+    @CachePut(value = "prescriptionsCache", key = "#prescriptionId")
     public Prescription updatePrescription(String prescriptionId, List<String> newMedications) {
         Prescription prescription = prescriptionRepository.findById(prescriptionId)
                 .orElseThrow(() -> new IllegalStateException("Prescription not found with ID: " + prescriptionId));
@@ -179,7 +194,7 @@ private final AppointmentRepository appointmentRepository;
         throw new IllegalArgumentException("New medications list cannot be empty");
     }
 
-    // Mark prescription as completed
+    @CachePut(value = "prescriptionsCache", key = "#prescriptionId")
     public Prescription completePrescription(String prescriptionId) {
         Prescription prescription = prescriptionRepository.findById(prescriptionId)
                 .orElseThrow(() -> new IllegalStateException("Prescription not found with ID: " + prescriptionId));
@@ -188,7 +203,7 @@ private final AppointmentRepository appointmentRepository;
         return prescriptionRepository.save(prescription);
     }
 
-    // Cancel prescription
+    @CachePut(value = "prescriptionsCache", key = "#prescriptionId")
     public Prescription cancelPrescription(String prescriptionId) {
         Prescription prescription = prescriptionRepository.findById(prescriptionId)
                 .orElseThrow(() -> new IllegalStateException("Prescription not found with ID: " + prescriptionId));
@@ -197,7 +212,7 @@ private final AppointmentRepository appointmentRepository;
         return prescriptionRepository.save(prescription);
     }
 
-    // Get prescription by ID
+    @Cacheable(value = "prescriptionsCache", key = "#prescriptionId")
     public Prescription getPrescriptionById(String prescriptionId) {
         return prescriptionRepository.findById(prescriptionId)
                 .orElseThrow(() -> new IllegalStateException("Prescription not found with ID: " + prescriptionId));
@@ -205,6 +220,7 @@ private final AppointmentRepository appointmentRepository;
 
 
     @Transactional
+    @CacheEvict(value = "doctorsCache", key = "#doctorId")
     public Doctor addDoctorAvailability(Long doctorId, List<WeekDays> days,
                                         LocalTime startTime, LocalTime endTime,
                                         int intervalMinutes) {
@@ -233,9 +249,7 @@ private final AppointmentRepository appointmentRepository;
         return doctorRepository.save(doctor);
     }
 
-    // Add these methods to your DoctorService class
-
-    // Get doctor's appointments - Doctor can only view their own appointments
+    @Cacheable(value = "appointmentsCache", key = "'doctor_' + #doctorId + '_appointments'")
     public List<Appointment> getDoctorAppointments(Long doctorId, Long authenticatedDoctorId) {
         // Ensure doctor can only access their own appointments
         if (!doctorId.equals(authenticatedDoctorId)) {
@@ -252,7 +266,7 @@ private final AppointmentRepository appointmentRepository;
         return appointments;
     }
 
-    // Get specific appointment by ID - Doctor can only view their own appointments
+    @Cacheable(value = "appointmentsCache", key = "'appointment_' + #appointmentId")
     public Appointment getDoctorAppointmentById(Long appointmentId, Long doctorId, Long authenticatedDoctorId) {
         // Ensure doctor can only access their own appointments
         if (!doctorId.equals(authenticatedDoctorId)) {
