@@ -294,4 +294,22 @@ public class DoctorService {
 
         return appointment;
     }
+
+
+
+
+    @CachePut(value = "appointmentsCache", key = "'appointment_' + #appointmentId")
+    public Appointment completeAppointment(Long appointmentId, Long authenticatedDoctorId) {
+        Appointment appointment = appointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new IllegalStateException("Appointment not found with ID: " + appointmentId));
+
+        // Check if the authenticated doctor owns this appointment
+        if (!Objects.equals(appointment.getDoctor().getDoctorId(), authenticatedDoctorId)) {
+            throw new IllegalStateException("Access denied: You can only complete your own appointments");
+        }
+
+        appointment.setCompleted(true); // use your isCompleted field
+        return appointmentRepository.save(appointment);
+    }
+
 }

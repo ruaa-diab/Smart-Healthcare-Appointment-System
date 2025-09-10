@@ -294,4 +294,19 @@ public class DoctorController {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
+
+    @PutMapping("/appointments/{appointmentId}/complete")
+    public ResponseEntity<?> completeAppointment(
+            @PathVariable Long appointmentId,
+            Authentication authentication) {
+        try {
+            Long authenticatedDoctorId = getAuthenticatedDoctorId(authentication);
+
+            Appointment appointment = doctorService.completeAppointment(appointmentId, authenticatedDoctorId);
+            return ResponseEntity.ok(appointment);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
+    }
+
 }
