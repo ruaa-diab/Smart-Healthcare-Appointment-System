@@ -102,8 +102,9 @@ private final AppointmentRepository appointmentRepository;
         return medicalRecordRepository.save(record);
     }
 
+    // Updated Service Method - just add the missing doctorId parameter
     @CacheEvict(value = "medicalRecordsCache", key = "#patientId")
-    public MedicalRecord addLabResult(Long patientId, String testType, String result) {
+    public MedicalRecord addLabResult(Long patientId, Long doctorId, String testType, String result) {
         if (testType == null || testType.trim().isEmpty()) {
             throw new IllegalArgumentException("Test type cannot be empty");
         }
@@ -124,6 +125,7 @@ private final AppointmentRepository appointmentRepository;
         return medicalRecordRepository.save(record);
     }
 
+    // Controller and LabResultRequest stay the same - they're already fine
     @CacheEvict(value = {"prescriptionsCache", "medicalRecordsCache"},
             key = "{'patient_' + #patientId + '_prescriptions', #patientId}")
     public Prescription createPrescription(Long patientId, Long doctorId, List<String> medications) {

@@ -1,89 +1,172 @@
 package com.example.healthcaresystem;
 
+import com.example.healthcaresystem.Appointment.Appointment;
+import com.example.healthcaresystem.Appointment.AppointmentRepository;
 import com.example.healthcaresystem.Doctor.Doctor;
 import com.example.healthcaresystem.Doctor.DoctorRepository;
-import com.example.healthcaresystem.Doctor.Speciality;
+import com.example.healthcaresystem.Doctor.DoctorTimeSlot;
+import com.example.healthcaresystem.Doctor.WeekDays;
+import com.example.healthcaresystem.MedicalRecord.MedicalRecord;
+import com.example.healthcaresystem.MedicalRecord.MedicalRecordRepository;
 import com.example.healthcaresystem.Patient.Patient;
 import com.example.healthcaresystem.Patient.PatientRepository;
 import com.example.healthcaresystem.Patient.PatientService;
-import com.example.healthcaresystem.Appointment.Appointment;
-import com.example.healthcaresystem.Appointment.AppointmentRepository;
-import com.example.healthcaresystem.MedicalRecord.MedicalRecordRepository;
+import com.example.healthcaresystem.Prescription.Prescription;
 import com.example.healthcaresystem.Prescription.PrescriptionRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.ArgumentMatchers;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-@ExtendWith(MockitoExtension.class)
 class PatientServiceTest {
 
-    @Mock
     private PatientRepository patientRepository;
-
-    @Mock
     private DoctorRepository doctorRepository;
-
-    @Mock
     private AppointmentRepository appointmentRepository;
-
-    @Mock
     private MedicalRecordRepository medicalRecordRepository;
-
-    @Mock
     private PrescriptionRepository prescriptionRepository;
-
-    @InjectMocks
     private PatientService patientService;
 
+    @BeforeEach
+    void setUp() {
+        patientRepository = mock(PatientRepository.class);
+        doctorRepository = mock(DoctorRepository.class);
+        appointmentRepository = mock(AppointmentRepository.class);
+        medicalRecordRepository = mock(MedicalRecordRepository.class);
+        prescriptionRepository = mock(PrescriptionRepository.class);
+
+        patientService = new PatientService(
+                patientRepository,
+                doctorRepository,
+                appointmentRepository,
+                medicalRecordRepository,
+                prescriptionRepository
+        );
+    }
+
     @Test
-    public Appointment bookAppointment(Long doctorId, Long patientId, LocalDate appointmentDate, LocalTime appointmentTime) {
-        // Find doctor
-        Doctor doctor = doctorRepository.findById(doctorId)
-                .orElseThrow(() -> new IllegalStateException("Doctor not found with ID " + doctorId));
+    void testGetPatientAppointments_success() {
+        Long patientId = 1L;
+        Long authPatientId = 1L;
 
-        // Find patient
-        Patient patient = patientRepository.findById(patientId)
-                .orElseThrow(() -> new IllegalStateException("Patient not found with ID " + patientId));
+        Patient patient = new Patient();
+        patient.setPatientId(patientId);
 
-        // Check if patient already has an appointment at that time
-        Optional<Appointment> existingPatientAppointment =
-                appointmentRepository.findByPatientPatientIdAndAppointmentDateAndAppointmentTime(
-                        patientId, appointmentDate, appointmentTime);
-
-        if (existingPatientAppointment.isPresent()) {
-            throw new IllegalStateException(
-                    "Patient " + patient.getFirstName() + " already has an appointment at " + appointmentTime);
-        }
-
-        // Check if doctor already has an appointment at that time
-        Optional<Appointment> existingDoctorAppointment =
-                appointmentRepository.findByDoctorAndAppointmentDateAndAppointmentTime(
-                        doctor, appointmentDate, appointmentTime);
-
-        if (existingDoctorAppointment.isPresent()) {
-            throw new IllegalStateException(
-                    "Time slot already taken for Dr. " + doctor.getLastName() + " at " + appointmentTime);
-        }
-
-        // Create and save appointment
         Appointment appointment = new Appointment();
-        appointment.setDoctor(doctor);
         appointment.setPatient(patient);
-        appointment.setAppointmentDate(appointmentDate);
-        appointment.setAppointmentTime(appointmentTime);
 
-        return appointmentRepository.save(appointment);
+        when(patientRepository.findById(patientId)).thenReturn(Optional.of(patient));
+        when(appointmentRepository.findByPatientPatientId(patientId))
+                .thenReturn(List.of(appointment));
+
+        List<Appointment> result = patientService.getPatientAppointments(patientId, authPatientId);
+        assertEquals(1, result.size());
+        verify(appointmentRepository).findByPatientPatientId(patientId);
+    }
+
+    @Test
+    void testGetPatientAppointments_accessDenied() {
+        assertThrows(IllegalStateException.class,
+                () -> patientService.getPatientAppointments(1L, 2L));
+    }
+
+    @Test
+    void testBookAppointment_success() {
+        Long doctorId = 1L;
+        Long patientId = 2L;
+        LocalDate date = LocalDate.now().plusDays(1);
+        LocalTime time = LocalTime.of(10, 0);
+        Doctor doctor = new Doctor();
+        doctor.setDoctorId(doctorId);
+
+// Create time slots
+        List<DoctorTimeSlot> timeSlots = new ArrayList<>();
+        DoctorTimeSlot slot = new DoctorTimeSlot();
+        slot.setDayOfWeek(WeekDays.valueOf(date.getDayOfWeek().name())); // match the test date
+        slot.setAvailableTime(LocalTime.of(10, 0));
+        timeSlots.add(slot);
+
+        doctor.setTimeSlots((Set<DoctorTimeSlot>) timeSlots);
+
+        Patient patient = new Patient();
+        patient.setPatientId(patientId);
+
+        when(doctorRepository.findById(doctorId)).thenReturn(Optional.of(doctor));
+        when(patientRepository.findById(patientId)).thenReturn(Optional.of(patient));
+        when(appointmentRepository.findByPatientPatientIdAndAppointmentDateAndAppointmentTime(patientId, date, time))
+                .thenReturn(Optional.empty());
+        when(appointmentRepository.findByDoctorAndAppointmentDate(doctor, date))
+                .thenReturn(new ArrayList<>());
+
+        Appointment appointment = new Appointment(doctor, patient, false, date, time);
+        when(appointmentRepository.save(ArgumentMatchers.any(Appointment.class)))
+                .thenReturn(appointment);
+
+        Appointment booked = patientService.bookAppointment(doctorId, patientId, date, time);
+        assertNotNull(booked);
+        assertEquals(doctor, booked.getDoctor());
+        assertEquals(patient, booked.getPatient());
+    }
+
+    @Test
+    void testCancelAppointment_success() {
+        Long appointmentId = 1L;
+        Long patientId = 2L;
+        Appointment appointment = new Appointment();
+        Patient patient = new Patient();
+        patient.setPatientId(patientId);
+        appointment.setPatient(patient);
+        appointment.setAppointmentDate(LocalDate.now().plusDays(1));
+        appointment.setAppointmentTime(LocalTime.of(12, 0));
+
+        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(appointment));
+
+        patientService.cancelAppointment(appointmentId, patientId);
+        verify(appointmentRepository).delete(appointment);
+    }
+
+    @Test
+    void testCancelAppointment_accessDenied() {
+        Long appointmentId = 1L;
+        Appointment appointment = new Appointment();
+        Patient patient = new Patient();
+        patient.setPatientId(2L);
+        appointment.setPatient(patient);
+
+        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(appointment));
+
+        assertThrows(IllegalStateException.class,
+                () -> patientService.cancelAppointment(appointmentId, 3L));
+    }
+
+    @Test
+    void testIsSlotAvailable_true() {
+        Long doctorId = 1L;
+        LocalDate date = LocalDate.now().plusDays(1);
+        LocalTime slotTime = LocalTime.of(10, 0);
+
+        Doctor doctor = new Doctor();
+        doctor.setDoctorId(doctorId);
+        List<com.example.healthcaresystem.Doctor.DoctorTimeSlot> timeSlots = new ArrayList<>();
+        com.example.healthcaresystem.Doctor.DoctorTimeSlot ts = new com.example.healthcaresystem.Doctor.DoctorTimeSlot();
+        ts.setDayOfWeek(WeekDays.valueOf(date.getDayOfWeek().name()));
+        ts.setAvailableTime(slotTime);
+        timeSlots.add(ts);
+        doctor.setTimeSlots((Set<DoctorTimeSlot>) timeSlots);
+
+        when(doctorRepository.findById(doctorId)).thenReturn(Optional.of(doctor));
+        when(appointmentRepository.findByDoctorAndAppointmentDate(doctor, date)).thenReturn(new ArrayList<>());
+
+        assertTrue(patientService.isSlotAvailable(doctorId, date, slotTime));
     }
 
 }

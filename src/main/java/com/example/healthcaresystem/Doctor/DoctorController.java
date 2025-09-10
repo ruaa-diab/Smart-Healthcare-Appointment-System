@@ -30,14 +30,14 @@ import java.util.Map;
 public class DoctorController {
 
     private final DoctorService doctorService;
-    private final UserRepository userRepository; // Add this field
+    private final UserRepository userRepository;
 
-
-    // Get doctor profile
-    @GetMapping("/profile/{doctorId}")
-    public ResponseEntity<?> getDoctorProfile(@PathVariable Long doctorId) {
+    // Get doctor profile - only allow viewing own profile
+    @GetMapping("/profile")
+    public ResponseEntity<?> getDoctorProfile(Authentication authentication) {
         try {
-            Doctor doctor = doctorService.getDoctorById(doctorId);
+            Long authenticatedDoctorId = getAuthenticatedDoctorId(authentication);
+            Doctor doctor = doctorService.getDoctorById(authenticatedDoctorId);
             return ResponseEntity.ok(doctor);
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
@@ -77,16 +77,17 @@ public class DoctorController {
         }
     }
 
-    // Add medical note
+    // Add medical note - using authenticated doctor's ID
     @PostMapping("/patients/{patientId}/notes")
     public ResponseEntity<?> addMedicalNote(
             @PathVariable Long patientId,
-            @RequestBody MedicalNoteRequest request) {
+            @RequestBody MedicalNoteRequest request,
+            Authentication authentication) {
         try {
-            // Service handles safe key generation
+            Long authenticatedDoctorId = getAuthenticatedDoctorId(authentication);
             MedicalRecord record = doctorService.addMedicalNote(
                     patientId,
-                    request.getDoctorId(),
+                    authenticatedDoctorId, // Use authenticated doctor's ID instead of request.getDoctorId()
                     request.getNoteContent()
             );
             return ResponseEntity.ok(record); // Return updated medical record
@@ -97,14 +98,17 @@ public class DoctorController {
         }
     }
 
-    // Add lab result
+    // Add lab result - using authenticated doctor's ID
     @PostMapping("/patients/{patientId}/lab-results")
     public ResponseEntity<?> addLabResult(
             @PathVariable Long patientId,
-            @RequestBody LabResultRequest request) {
+            @RequestBody LabResultRequest request,
+            Authentication authentication) {
         try {
+            Long authenticatedDoctorId = getAuthenticatedDoctorId(authentication);
             MedicalRecord record = doctorService.addLabResult(
                     patientId,
+                    authenticatedDoctorId, // Pass authenticated doctor's ID
                     request.getTestType(),
                     request.getResult()
             );
@@ -116,15 +120,17 @@ public class DoctorController {
         }
     }
 
-    // Create prescription
+    // Create prescription - using authenticated doctor's ID
     @PostMapping("/patients/{patientId}/prescriptions")
     public ResponseEntity<?> createPrescription(
             @PathVariable Long patientId,
-            @RequestBody PrescriptionRequest request) {
+            @RequestBody PrescriptionRequest request,
+            Authentication authentication) {
         try {
+            Long authenticatedDoctorId = getAuthenticatedDoctorId(authentication);
             Prescription prescription = doctorService.createPrescription(
                     patientId,
-                    request.getDoctorId(),
+                    authenticatedDoctorId, // Use authenticated doctor's ID instead of request.getDoctorId()
                     request.getMedications()
             );
             return ResponseEntity.status(HttpStatus.CREATED).body(prescription);
@@ -135,11 +141,12 @@ public class DoctorController {
         }
     }
 
-    // Get prescriptions by doctor
-    @GetMapping("/prescriptions/my/{doctorId}")
-    public ResponseEntity<?> getMyPrescriptions(@PathVariable Long doctorId) {
+    // Get prescriptions by authenticated doctor - no need for doctorId in path
+    @GetMapping("/prescriptions/my")
+    public ResponseEntity<?> getMyPrescriptions(Authentication authentication) {
         try {
-            List<Prescription> prescriptions = doctorService.getPrescriptionsByDoctor(doctorId);
+            Long authenticatedDoctorId = getAuthenticatedDoctorId(authentication);
+            List<Prescription> prescriptions = doctorService.getPrescriptionsByDoctor(authenticatedDoctorId);
             return ResponseEntity.ok(prescriptions);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
@@ -208,14 +215,7 @@ public class DoctorController {
         }
     }
 
-
-
-
-
-
-
-
-    // Helper method to extract doctor ID from authentication (similar to patient)
+    // Helper method to extract doctor ID from authentication
     private Long getAuthenticatedDoctorId(Authentication authentication) {
         String email = authentication.getName(); // This is the email from JWT
 

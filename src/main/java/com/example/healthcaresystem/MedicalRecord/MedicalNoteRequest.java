@@ -4,13 +4,13 @@ import lombok.Data;
 
 @Data
 public class MedicalNoteRequest {
-    private Long doctorId;
+
     private String noteContent;
 
     public MedicalNoteRequest() {}
 
-    public MedicalNoteRequest(Long doctorId, String noteContent) {
-        this.doctorId = doctorId;
+    public MedicalNoteRequest(String noteContent) {
+
         this.noteContent = noteContent;
     }
 }
