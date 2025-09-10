@@ -16,7 +16,7 @@ public interface TokenRepository extends JpaRepository<Token,Long> {
 
     //FIRST METHOD IS to get all the tokens for to this user and this way we can access
     //only the not expired and no revoked ones
-    //Revoked but not expired →
+    //Revoked but not expired
     // happens when the token still has time left but the user logged out or an admin killed the session.
     // We check them to make sure they can’t be reused.
 

@@ -1,7 +1,6 @@
 package com.example.healthcaresystem.Doctor;
 
 import com.example.healthcaresystem.Appointment.Appointment;
-import com.example.healthcaresystem.Appointment.AppointmentUpdateRequest;
 import com.example.healthcaresystem.MedicalRecord.LabResultRequest;
 import com.example.healthcaresystem.MedicalRecord.MedicalNoteRequest;
 import com.example.healthcaresystem.MedicalRecord.MedicalRecord;
@@ -12,7 +11,6 @@ import com.example.healthcaresystem.Prescription.PrescriptionUpdateRequest;
 import com.example.healthcaresystem.User.User;
 import com.example.healthcaresystem.User.UserRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -153,10 +151,13 @@ public class DoctorController {
         }
     }
 
-    // Get prescriptions for a patient
     @GetMapping("/patients/{patientId}/prescriptions")
-    public ResponseEntity<?> getPatientPrescriptions(@PathVariable Long patientId) {
+    public ResponseEntity<?> getPatientPrescriptions(
+            @PathVariable Long patientId,
+            Authentication authentication) {
         try {
+            Long authenticatedDoctorId = getAuthenticatedDoctorId(authentication);
+            // Optional: Add authorization check to ensure doctor can access this patient's prescriptions
             List<Prescription> prescriptions = doctorService.getPrescriptionsByPatient(patientId);
             return ResponseEntity.ok(prescriptions);
         } catch (Exception e) {
@@ -164,15 +165,19 @@ public class DoctorController {
         }
     }
 
-    // Update prescription
+    // UPDATED: Update prescription - Add authentication and authorization
     @PutMapping("/prescriptions/{prescriptionId}")
     public ResponseEntity<?> updatePrescription(
             @PathVariable String prescriptionId,
-            @RequestBody PrescriptionUpdateRequest request) {
+            @RequestBody PrescriptionUpdateRequest request,
+            Authentication authentication) {
         try {
+            Long authenticatedDoctorId = getAuthenticatedDoctorId(authentication);
+
             Prescription prescription = doctorService.updatePrescription(
                     prescriptionId,
-                    request.getMedications()
+                    request.getMedications(),
+                    authenticatedDoctorId  // Pass the authenticated doctor ID for authorization
             );
             return ResponseEntity.ok(prescription);
         } catch (IllegalArgumentException e) {
@@ -182,33 +187,45 @@ public class DoctorController {
         }
     }
 
-    // Mark prescription as completed
+    // UPDATED: Mark prescription as completed - Add authentication and authorization
     @PutMapping("/prescriptions/{prescriptionId}/complete")
-    public ResponseEntity<?> completePrescription(@PathVariable String prescriptionId) {
+    public ResponseEntity<?> completePrescription(
+            @PathVariable String prescriptionId,
+            Authentication authentication) {
         try {
-            Prescription prescription = doctorService.completePrescription(prescriptionId);
+            Long authenticatedDoctorId = getAuthenticatedDoctorId(authentication);
+
+            Prescription prescription = doctorService.completePrescription(prescriptionId, authenticatedDoctorId);
             return ResponseEntity.ok(prescription);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
         }
     }
 
-    // Cancel prescription
+    // UPDATED: Cancel prescription - Add authentication and authorization
     @PutMapping("/prescriptions/{prescriptionId}/cancel")
-    public ResponseEntity<?> cancelPrescription(@PathVariable String prescriptionId) {
+    public ResponseEntity<?> cancelPrescription(
+            @PathVariable String prescriptionId,
+            Authentication authentication) {
         try {
-            Prescription prescription = doctorService.cancelPrescription(prescriptionId);
+            Long authenticatedDoctorId = getAuthenticatedDoctorId(authentication);
+
+            Prescription prescription = doctorService.cancelPrescription(prescriptionId, authenticatedDoctorId);
             return ResponseEntity.ok(prescription);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
         }
     }
 
-    // Get prescription by ID
+    // UPDATED: Get prescription by ID - Add authentication and authorization
     @GetMapping("/prescriptions/{prescriptionId}")
-    public ResponseEntity<?> getPrescription(@PathVariable String prescriptionId) {
+    public ResponseEntity<?> getPrescription(
+            @PathVariable String prescriptionId,
+            Authentication authentication) {
         try {
-            Prescription prescription = doctorService.getPrescriptionById(prescriptionId);
+            Long authenticatedDoctorId = getAuthenticatedDoctorId(authentication);
+
+            Prescription prescription = doctorService.getPrescriptionById(prescriptionId, authenticatedDoctorId);
             return ResponseEntity.ok(prescription);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());

@@ -1,6 +1,5 @@
 package com.example.healthcaresystem.Doctor;
 
-import ch.qos.logback.classic.spi.IThrowableProxy;
 import com.example.healthcaresystem.Appointment.Appointment;
 import com.example.healthcaresystem.Appointment.AppointmentRepository;
 import com.example.healthcaresystem.MedicalRecord.MedicalRecord;
@@ -9,7 +8,6 @@ import com.example.healthcaresystem.Patient.Patient;
 import com.example.healthcaresystem.Patient.PatientRepository;
 import com.example.healthcaresystem.Prescription.Prescription;
 import com.example.healthcaresystem.Prescription.PrescriptionRepository;
-import com.mongodb.internal.connection.tlschannel.NeedsWriteException;
 import jakarta.transaction.Transactional;
 import lombok.Data;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,11 +16,11 @@ import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
+
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
+
 
 @Service
 @Data
@@ -31,8 +29,7 @@ public class DoctorService {
     private final PatientRepository patientRepository ;
     private final MedicalRecordRepository medicalRecordRepository ;
     private final PrescriptionRepository prescriptionRepository;
-private final AppointmentRepository appointmentRepository;
-
+    private final AppointmentRepository appointmentRepository;
 
     @Autowired
     public DoctorService(DoctorRepository doctorRepository, PatientRepository patientRepository, MedicalRecordRepository medicalRecordRepository, PrescriptionRepository prescriptionRepository, AppointmentRepository appointmentRepository) {
@@ -43,16 +40,13 @@ private final AppointmentRepository appointmentRepository;
         this.appointmentRepository = appointmentRepository;
     }
 
-
     @Cacheable(value = "doctorsCache", key = "#doctorId")
-
     public Doctor getDoctorById(Long doctorId) {
         return doctorRepository.findById(doctorId)
                 .orElseThrow(() -> new IllegalStateException("Doctor not found with ID: " + doctorId));
     }
 
     @Cacheable(value = "patientsCache", key = "'allPatients'")
-
     public List<Patient> getAllPatients() {
         List<Patient> patients = patientRepository.findAll();
         if (patients.isEmpty()) {
@@ -62,13 +56,12 @@ private final AppointmentRepository appointmentRepository;
     }
 
     @Cacheable(value = "patientsCache", key = "#patientId")
-
     public Patient getPatientById(Long patientId) {
         return patientRepository.findById(patientId)
                 .orElseThrow(() -> new IllegalStateException("Patient not found with ID: " + patientId));
     }
-    @Cacheable(value = "medicalRecordsCache", key = "#patientId")
 
+    @Cacheable(value = "medicalRecordsCache", key = "#patientId")
     public MedicalRecord getPatientMedicalRecord(Long patientId) {
         // First verify patient exists
         getPatientById(patientId);
@@ -78,11 +71,7 @@ private final AppointmentRepository appointmentRepository;
                 .orElseThrow(() -> new IllegalStateException("this patient's medical record is empty"));
     }
 
-
-
-
     @CacheEvict(value = "medicalRecordsCache", key = "#patientId")
-
     public MedicalRecord addMedicalNote(Long patientId, Long doctorId, String noteContent) {
         if (noteContent == null || noteContent.trim().isEmpty()) {
             throw new IllegalArgumentException("Note content cannot be empty");
@@ -152,7 +141,6 @@ private final AppointmentRepository appointmentRepository;
         return savedPrescription;
     }
 
-
     @Cacheable(value = "prescriptionsCache", key = "'doctor_' + #doctorId + '_prescriptions'")
     public List<Prescription> getPrescriptionsByDoctor(Long doctorId) {
         // Verify doctor exists
@@ -162,8 +150,6 @@ private final AppointmentRepository appointmentRepository;
 
         if(prescriptionRepository.findByDoctorId(doctorId)==null){
             throw new IllegalStateException("no prescription found by this doctor yet");
-
-
         }
         return prescriptionRepository.findByDoctorId(doctorId);
     }
@@ -177,16 +163,20 @@ private final AppointmentRepository appointmentRepository;
 
         if(prescriptionRepository.findByPatientId(patientId)==null){
             throw new IllegalStateException("no prescription was found for this patient");
-
-
         }
         return prescriptionRepository.findByPatientId(patientId);
     }
 
+    // UPDATED METHOD: Add authentication check
     @CachePut(value = "prescriptionsCache", key = "#prescriptionId")
-    public Prescription updatePrescription(String prescriptionId, List<String> newMedications) {
+    public Prescription updatePrescription(String prescriptionId, List<String> newMedications, Long authenticatedDoctorId) {
         Prescription prescription = prescriptionRepository.findById(prescriptionId)
                 .orElseThrow(() -> new IllegalStateException("Prescription not found with ID: " + prescriptionId));
+
+        // Check if the authenticated doctor owns this prescription
+        if (!Objects.equals(prescription.getDoctorId(), authenticatedDoctorId)) {
+            throw new IllegalStateException("Access denied: You can only update your own prescriptions");
+        }
 
         if (newMedications != null && !newMedications.isEmpty()) {
             prescription.setMeds(newMedications);
@@ -196,30 +186,49 @@ private final AppointmentRepository appointmentRepository;
         throw new IllegalArgumentException("New medications list cannot be empty");
     }
 
+    // UPDATED METHOD: Add authentication check
     @CachePut(value = "prescriptionsCache", key = "#prescriptionId")
-    public Prescription completePrescription(String prescriptionId) {
+    public Prescription completePrescription(String prescriptionId, Long authenticatedDoctorId) {
         Prescription prescription = prescriptionRepository.findById(prescriptionId)
                 .orElseThrow(() -> new IllegalStateException("Prescription not found with ID: " + prescriptionId));
+
+        // Check if the authenticated doctor owns this prescription
+        if (!Objects.equals(prescription.getDoctorId(), authenticatedDoctorId)) {
+            throw new IllegalStateException("Access denied: You can only complete your own prescriptions");
+        }
 
         prescription.setStatus("COMPLETED");
         return prescriptionRepository.save(prescription);
     }
 
+    // UPDATED METHOD: Add authentication check
     @CachePut(value = "prescriptionsCache", key = "#prescriptionId")
-    public Prescription cancelPrescription(String prescriptionId) {
+    public Prescription cancelPrescription(String prescriptionId, Long authenticatedDoctorId) {
         Prescription prescription = prescriptionRepository.findById(prescriptionId)
                 .orElseThrow(() -> new IllegalStateException("Prescription not found with ID: " + prescriptionId));
+
+        // Check if the authenticated doctor owns this prescription
+        if (!Objects.equals(prescription.getDoctorId(), authenticatedDoctorId)) {
+            throw new IllegalStateException("Access denied: You can only cancel your own prescriptions");
+        }
 
         prescription.setStatus("CANCELLED");
         return prescriptionRepository.save(prescription);
     }
 
+    // UPDATED METHOD: Add authentication check
     @Cacheable(value = "prescriptionsCache", key = "#prescriptionId")
-    public Prescription getPrescriptionById(String prescriptionId) {
-        return prescriptionRepository.findById(prescriptionId)
+    public Prescription getPrescriptionById(String prescriptionId, Long authenticatedDoctorId) {
+        Prescription prescription = prescriptionRepository.findById(prescriptionId)
                 .orElseThrow(() -> new IllegalStateException("Prescription not found with ID: " + prescriptionId));
-    }
 
+        // Check if the authenticated doctor owns this prescription
+        if (!Objects.equals(prescription.getDoctorId(), authenticatedDoctorId)) {
+            throw new IllegalStateException("Access denied: You can only view your own prescriptions");
+        }
+
+        return prescription;
+    }
 
     @Transactional
     @CacheEvict(value = "doctorsCache", key = "#doctorId")

@@ -44,44 +44,5 @@ public class DataInitializer implements CommandLineRunner {
             System.out.println("First admin created: admin@example.com / admin123");
         }
 
-        // ------------------ Doctor ------------------
-//        boolean doctorExists = doctorRepository.count() > 0;
-//        if (doctorExists) {
-//            Doctor doctor = new Doctor("John", "Doe", Speciality.CARDIOLOGY);
-//            doctorRepository.save(doctor);
-//
-//            User doctorUser = User.builder()
-//                    .email("doctor@example.com")
-//                    .password(passwordEncoder.encode("doctor123"))
-//                    .role(Role.DOCTOR)
-//                    .roleId(doctor.getDoctorId())
-//                    .build();
-//            userRepository.save(doctorUser);
-//
-//            System.out.println("Default doctor created: doctor@example.com / doctor123");
-//        }
-//
-//        // ------------------ Patient ------------------
-//        boolean patientExists = patientRepository.count() > 0;
-//        if (!patientExists) {
-//            Patient patient = new Patient(
-//                    "Alice",
-//                    "Smith",
-//                    LocalDate.of(1995, 8, 20),
-//                    "1234567890"
-//            );
-//            patientRepository.save(patient);
-//
-//            User patientUser = User.builder()
-//                    .email("patient@example.com")
-//                    .password(passwordEncoder.encode("patient123"))
-//                    .role(Role.PATIENT)
-//                    .roleId(patient.getPatientId())
-//                    .build();
-//            userRepository.save(patientUser);
-//
-//            System.out.println("Default patient created: patient@example.com / patient123");
-//        }
-//    }
     }
 }

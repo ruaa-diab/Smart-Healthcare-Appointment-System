@@ -19,10 +19,7 @@ import org.mockito.ArgumentMatchers;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -79,23 +76,25 @@ class PatientServiceTest {
                 () -> patientService.getPatientAppointments(1L, 2L));
     }
 
+
     @Test
     void testBookAppointment_success() {
         Long doctorId = 1L;
         Long patientId = 2L;
         LocalDate date = LocalDate.now().plusDays(1);
         LocalTime time = LocalTime.of(10, 0);
+
         Doctor doctor = new Doctor();
         doctor.setDoctorId(doctorId);
 
-// Create time slots
-        List<DoctorTimeSlot> timeSlots = new ArrayList<>();
+        // Create a HashSet of slots
+        Set<DoctorTimeSlot> slots = new HashSet<>();
         DoctorTimeSlot slot = new DoctorTimeSlot();
-        slot.setDayOfWeek(WeekDays.valueOf(date.getDayOfWeek().name())); // match the test date
-        slot.setAvailableTime(LocalTime.of(10, 0));
-        timeSlots.add(slot);
+        slot.setDayOfWeek(WeekDays.valueOf(date.getDayOfWeek().name()));
+        slot.setAvailableTime(time);
+        slots.add(slot);
 
-        doctor.setTimeSlots((Set<DoctorTimeSlot>) timeSlots);
+        doctor.setTimeSlots(slots);
 
         Patient patient = new Patient();
         patient.setPatientId(patientId);
@@ -112,6 +111,7 @@ class PatientServiceTest {
                 .thenReturn(appointment);
 
         Appointment booked = patientService.bookAppointment(doctorId, patientId, date, time);
+
         assertNotNull(booked);
         assertEquals(doctor, booked.getDoctor());
         assertEquals(patient, booked.getPatient());
@@ -147,7 +147,6 @@ class PatientServiceTest {
         assertThrows(IllegalStateException.class,
                 () -> patientService.cancelAppointment(appointmentId, 3L));
     }
-
     @Test
     void testIsSlotAvailable_true() {
         Long doctorId = 1L;
@@ -156,15 +155,19 @@ class PatientServiceTest {
 
         Doctor doctor = new Doctor();
         doctor.setDoctorId(doctorId);
-        List<com.example.healthcaresystem.Doctor.DoctorTimeSlot> timeSlots = new ArrayList<>();
-        com.example.healthcaresystem.Doctor.DoctorTimeSlot ts = new com.example.healthcaresystem.Doctor.DoctorTimeSlot();
+
+        // Use a HashSet, not an ArrayList
+        Set<DoctorTimeSlot> slots = new HashSet<>();
+        DoctorTimeSlot ts = new DoctorTimeSlot();
         ts.setDayOfWeek(WeekDays.valueOf(date.getDayOfWeek().name()));
         ts.setAvailableTime(slotTime);
-        timeSlots.add(ts);
-        doctor.setTimeSlots((Set<DoctorTimeSlot>) timeSlots);
+        slots.add(ts);
+
+        doctor.setTimeSlots(slots);
 
         when(doctorRepository.findById(doctorId)).thenReturn(Optional.of(doctor));
-        when(appointmentRepository.findByDoctorAndAppointmentDate(doctor, date)).thenReturn(new ArrayList<>());
+        when(appointmentRepository.findByDoctorAndAppointmentDate(doctor, date))
+                .thenReturn(new ArrayList<>());
 
         assertTrue(patientService.isSlotAvailable(doctorId, date, slotTime));
     }
