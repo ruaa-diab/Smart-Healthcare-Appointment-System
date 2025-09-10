@@ -2,6 +2,7 @@
 package com.example.healthcaresystem.JWT;
 
 import com.example.healthcaresystem.Token.TokenRepository;
+import io.jsonwebtoken.ExpiredJwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -24,7 +25,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
     private final TokenRepository tokenRepository;
-
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request,
                                     @NonNull HttpServletResponse response,
@@ -45,7 +45,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             System.out.println("JWT FILTER: No Bearer token, continuing without auth");
-            filterChain.doFilter(request, response);
+            filterChain.doFilter(request, response); // Continue even if no token
             return;
         }
 
@@ -71,15 +71,28 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     System.out.println("JWT FILTER: Authentication set successfully");
                 } else {
                     System.out.println("JWT FILTER: Token validation failed");
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType("application/json");
+                    response.getWriter().write("{\"error\":\"Invalid token. Please login again.\"}");
+                    return;
                 }
             }
-        } catch (Exception e) {
-            System.out.println("JWT FILTER: Exception occurred - " + e.getMessage());
-            e.printStackTrace();
-        }
 
-        System.out.println("JWT FILTER: Continuing to next filter");
-        filterChain.doFilter(request, response);
+            filterChain.doFilter(request, response);
+
+        } catch (ExpiredJwtException e) {
+            System.out.println("JWT FILTER: Token expired - " + e.getMessage());
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("application/json");
+            response.getWriter().write("{\"error\":\"Token expired. Please login again.\"}");
+        } catch (Exception e) {
+            System.out.println("JWT FILTER: Token invalid - " + e.getMessage());
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("application/json");
+            response.getWriter().write("{\"error\":\"Invalid token. Please login again.\"}");
+        }
     }
-}
+
+
+    }
 
