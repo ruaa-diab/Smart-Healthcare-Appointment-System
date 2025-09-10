@@ -65,5 +65,9 @@ Payload:
 API Testing
 
 Use Postman to interact with the endpoints.
+Documentation
+
+Full documentation can be found here:
+https://docs.google.com/document/d/1NphvIC7lKgJhlwKG2V4b5S1Xe2RM5sr8AvGT4SeDSXM/edit?usp=sharing
 
 
