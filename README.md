@@ -49,7 +49,7 @@ Payload:
 
 ## API Testing Options
 
-### Option 1: Postman Collections (Recommended)
+### Option 1: Postman Collections 
 **Import Collections:**
 1. Open Postman → **Import** → **Link**
 2. Paste: https://ruaadiab2002-2163410.postman.co/workspace/ruaa-diab's-Workspace~9f85483d-e112-4094-8bbe-82f4171988f1/collection/47588585-977fbbed-44e8-4f30-bdcb-10e0e5bf33cc?action=share&creator=47588585
