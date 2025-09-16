@@ -1,0 +1,47 @@
+version: '3.9'
+
+services:
+  # PostgreSQL Database
+  postgresContainer:
+    image: postgres:15
+    container_name: postgresContainer
+    environment:
+      POSTGRES_DB: healthcare_db
+      # we can delete the user and password but we r keeping them for safer connection or to customize
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 1234
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # MongoDB Database
+  mongoContainer:
+    image: mongo:7
+    container_name: mongoContainer
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  # Spring Boot Application
+  healthcare-app:
+    build: .
+    container_name: healthcare-app
+    ports:
+      - "8080:8080"
+    environment:
+      - POSTGRES_HOST=postgresContainer
+      - POSTGRES_DB=healthcare_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=1234
+      - MONGO_HOST=mongoContainer
+      - MONGO_DB=healthcare_mongo
+    depends_on:
+      - postgresContainer
+      - mongoContainer
+
+#the volume is important so when we add data to the container it is added and saved in th container
+volumes:
+  postgres_data:
+  mongo_data:
