@@ -107,7 +107,7 @@ class PatientServiceTest {
                 .thenReturn(new ArrayList<>());
 
         Appointment appointment = new Appointment(doctor, patient, false, date, time);
-        when(appointmentRepository.save(ArgumentMatchers.any(Appointment.class)))
+        when(appointmentRepository.saveAndFlush(ArgumentMatchers.any(Appointment.class)))
                 .thenReturn(appointment);
 
         Appointment booked = patientService.bookAppointment(doctorId, patientId, date, time);

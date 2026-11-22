@@ -13,6 +13,12 @@ import java.time.LocalTime;
 
 @Data
 @Entity
+// One appointment per doctor per slot, enforced by the database itself.
+// The service checks availability first, but two requests can pass that check
+// at the same moment; this constraint makes sure only one of them is saved.
+@Table(name = "appointment", uniqueConstraints = @UniqueConstraint(
+        name = "uk_appointment_doctor_slot",
+        columnNames = {"doctor_id", "appointment_date", "appointment_time"}))
 public class Appointment {
 
     @Id

@@ -2,6 +2,8 @@ package com.example.healthcaresystem.Patient;
 
 import com.example.healthcaresystem.Appointment.Appointment;
 import com.example.healthcaresystem.Appointment.AppointmentRepository;
+import com.example.healthcaresystem.Appointment.SlotAlreadyTakenException;
+import org.springframework.dao.DataIntegrityViolationException;
 import com.example.healthcaresystem.Doctor.*;
 import com.example.healthcaresystem.MedicalRecord.MedicalRecord;
 import com.example.healthcaresystem.MedicalRecord.MedicalRecordRepository;
@@ -225,7 +227,7 @@ public class PatientService {
 
         // Prevent double booking
         if (!isSlotAvailable(doctorId, date, time)) {
-            throw new IllegalStateException(
+            throw new SlotAlreadyTakenException(
                     "Time slot already taken for Dr. " + doctor.getLastName() + " at " + time);
         }
 
@@ -239,7 +241,14 @@ public class PatientService {
         }
 
         Appointment appointment = new Appointment(doctor, patient, false, date, time);
-        return appointmentRepository.save(appointment);
+        try {
+            // flush now so a race with another booking fails here, inside this method,
+            // instead of later at commit time
+            return appointmentRepository.saveAndFlush(appointment);
+        } catch (DataIntegrityViolationException e) {
+            throw new SlotAlreadyTakenException(
+                    "Time slot already taken for Dr. " + doctor.getLastName() + " at " + time);
+        }
     }
 
     //  Cancel appointment - Only authenticated patient's own appointments
