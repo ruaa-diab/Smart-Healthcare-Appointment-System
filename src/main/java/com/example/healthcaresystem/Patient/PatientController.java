@@ -1,5 +1,7 @@
 package com.example.healthcaresystem.Patient;
 
+import com.example.healthcaresystem.Appointment.SlotAlreadyTakenException;
+
 import com.example.healthcaresystem.Appointment.Appointment;
 import com.example.healthcaresystem.Appointment.AppointmentBookingRequest;
 import com.example.healthcaresystem.Doctor.Doctor;
@@ -179,6 +181,8 @@ public class PatientController {
             Appointment appointment = patientService.bookAppointment(doctorId, authenticatedPatientId, date, time);
 
             return ResponseEntity.ok("an appointment with the id "+appointment.getId()+" was created for you at "+time);
+        } catch (SlotAlreadyTakenException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
